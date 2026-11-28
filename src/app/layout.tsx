@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import {
   Inter,
   Amiri,
@@ -6,7 +7,6 @@ import {
   Noto_Naskh_Arabic,
   Scheherazade_New,
   Lateef,
-  Noto_Sans_Arabic,
   Cairo,
   Noto_Nastaliq_Urdu,
 } from "next/font/google";
@@ -69,10 +69,25 @@ const cairo = Cairo({
   display: "swap",
 });
 
-const notoSansArabic = Noto_Sans_Arabic({
+const notoSansArabic = localFont({
+  src: [
+    {
+      path: "../fonts/noto-sans-arabic-noor/NotoSansArabicNoor-Regular.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/noto-sans-arabic-noor/NotoSansArabicNoor-SemiBold.ttf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../fonts/noto-sans-arabic-noor/NotoSansArabicNoor-Bold.ttf",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-noto-sans-arabic",
-  subsets: ["arabic"],
-  weight: ["400", "600", "700"],
   display: "swap",
 });
 
