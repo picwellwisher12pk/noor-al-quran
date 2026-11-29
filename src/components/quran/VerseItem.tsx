@@ -11,6 +11,7 @@ import { useNotes } from "@/context/NotesContext";
 import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { getAbsoluteVerseIndex, getSajdahInfo, isSajdahPerformed, toggleSajdahPerformed } from "@/utils/quranMeta";
+import { normalizeIndoPakArabicText } from "@/utils/quranWaqfMarks";
 import { WordByWord } from "./WordByWord";
 import { WaqfInteractiveText } from "./WaqfInteractiveText";
 import NoteEditorModal from "@/components/modals/NoteEditorModal";
@@ -54,6 +55,7 @@ export function VerseItem({
     isPlaying,
     isLoading,
     isPlayingTranslation,
+    isPlayingBismillah,
     isTranslationLoading,
     currentTime,
     duration,
@@ -110,8 +112,10 @@ export function VerseItem({
 
   const isSelected = selectedAyahKey === verse.verse_key;
   const verseNotes = getNotesForVerse(verse.verse_key);
-  const isCurrentPlaying = currentVerseKey === verse.verse_key;
-  const isVerseLoading = isCurrentPlaying && isLoading;
+  const isTargetVerse = currentVerseKey === verse.verse_key;
+  // A verse is only actively playing its own recitation when pre-verse Bismillah has concluded
+  const isCurrentPlaying = isTargetVerse && !isPlayingBismillah;
+  const isVerseLoading = isTargetVerse && isLoading;
   const bookmarked = isBookmarked(verse.verse_key);
   const isLastRead = lastRead?.verseKey === verse.verse_key;
   const isCompact = readingMode === "compact";
@@ -120,7 +124,8 @@ export function VerseItem({
   const isReadInKhatmah = plan ? currentAyahAbsIndex <= plan.completedAyahsCount : false;
 
   const isIndoPak = prefs.quranScript === "indopak";
-  const activeArabicText = (isIndoPak && verse.text_indopak) ? verse.text_indopak : verse.text_uthmani;
+  const rawArabicText = (isIndoPak && verse.text_indopak) ? verse.text_indopak : verse.text_uthmani;
+  const activeArabicText = isIndoPak ? normalizeIndoPakArabicText(rawArabicText) : rawArabicText;
   const showStopHelp = prefs.showStopSignsHelp !== false;
 
   // Font class mapping
@@ -176,18 +181,12 @@ export function VerseItem({
     }
   }, [isCurrentPlaying]);
 
-  // Auto-scroll and update last read when this verse starts playing
+  // Update active ayah and reading progress when this verse starts playing
+  // (Gentle viewport centering is coordinated intelligently by SurahReader)
   useEffect(() => {
     if (!isCurrentPlaying) return;
 
     setActiveAyahFromPlayback(verse.verse_key, activeArabicText);
-
-    if (prefs.autoScroll && verseRef.current) {
-      verseRef.current.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }
 
     setLastReadPosition({
       chapterId: verse.chapter_id,
@@ -208,7 +207,6 @@ export function VerseItem({
     }
   }, [
     isCurrentPlaying,
-    prefs.autoScroll,
     verse.chapter_id,
     verse.verse_number,
     verse.verse_key,
@@ -238,7 +236,7 @@ export function VerseItem({
   };
 
   const handlePlayToggle = () => {
-    if (isCurrentPlaying) {
+    if (isCurrentPlaying || (isTargetVerse && isPlayingBismillah)) {
       if (isPlayingTranslation) {
         toggleTranslationPlayPause();
       } else {
@@ -364,6 +362,8 @@ export function VerseItem({
       } ${
         isCurrentPlaying
           ? "bg-[var(--primary)]/10 border-[var(--primary)] ring-2 ring-[var(--primary)]/50"
+          : isTargetVerse && isPlayingBismillah
+          ? "bg-[var(--primary)]/5 border-[var(--primary)]/30 ring-1 ring-[var(--primary)]/20"
           : isSelected
           ? "bg-[var(--primary)]/10 border-[var(--primary)] ring-2 ring-[var(--primary)]/40 shadow-md"
           : isLastRead
@@ -430,7 +430,7 @@ export function VerseItem({
                 ? isUrdu
                   ? "آڈیو ڈاؤن لوڈ ہو رہی ہے..."
                   : "Downloading recitation audio..."
-                : isCurrentPlaying && isPlaying
+                : (isCurrentPlaying || (isTargetVerse && isPlayingBismillah)) && isPlaying
                 ? isUrdu
                   ? "تلاوت روکیں"
                   : "Pause verse"
@@ -441,7 +441,7 @@ export function VerseItem({
             className={`p-2 sm:p-1.5 rounded-lg transition-all cursor-pointer ${
               isVerseLoading
                 ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 animate-pulse"
-                : isCurrentPlaying && isPlaying
+                : (isCurrentPlaying || (isTargetVerse && isPlayingBismillah)) && isPlaying
                 ? "bg-[var(--primary)] text-white shadow-sm"
                 : "text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:bg-[var(--hover-bg)]"
             }`}
@@ -450,6 +450,10 @@ export function VerseItem({
                 ? isUrdu
                   ? "آڈیو ڈاؤن لوڈ ہو رہی ہے..."
                   : "Downloading recitation audio..."
+                : isTargetVerse && isPlayingBismillah
+                ? isUrdu
+                  ? "تسمیہ (بسم اللہ) پڑھی جا رہی ہے..."
+                  : "Reciting Bismillah..."
                 : isCurrentPlaying && isPlaying
                 ? isUrdu
                   ? "تلاوت روکیں"
@@ -461,7 +465,7 @@ export function VerseItem({
           >
             {isVerseLoading ? (
               <Loader2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 animate-spin" />
-            ) : isCurrentPlaying && isPlaying ? (
+            ) : (isCurrentPlaying || (isTargetVerse && isPlayingBismillah)) && isPlaying ? (
               <Pause className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             ) : (
               <Play className="h-4 w-4 sm:h-3.5 sm:w-3.5" />

@@ -15,6 +15,7 @@ import {
 } from "@/services/wordTranslationsService";
 import { fetchTafsirForAyah, AVAILABLE_TAFSIRS, isRtlTafsir, getTafsirOption } from "@/services/quranApi";
 import { parseAndFormatTafsir } from "@/utils/tafsirFormatter";
+import { normalizeIndoPakArabicText } from "@/utils/quranWaqfMarks";
 import { useLanguage } from "@/context/LanguageContext";
 import { useNotes } from "@/context/NotesContext";
 import NoteEditorModal from "@/components/modals/NoteEditorModal";
@@ -222,7 +223,7 @@ export function MobileInspectorSheet() {
             {selectedWord ? (
               <div>
                 <span className="font-arabic text-2xl text-[var(--foreground)] font-bold block" dir="rtl">
-                  {(prefs.quranScript === "indopak" && selectedWord.text_indopak) ? selectedWord.text_indopak : (selectedWord.text_uthmani || selectedWord.text)}
+                  {(prefs.quranScript === "indopak" && selectedWord.text_indopak) ? normalizeIndoPakArabicText(selectedWord.text_indopak) : (selectedWord.text_uthmani || selectedWord.text)}
                 </span>
                 <span className="text-xs text-[var(--muted-foreground)] line-clamp-1">
                   {selectedWord.translation_urdu?.text || ""}

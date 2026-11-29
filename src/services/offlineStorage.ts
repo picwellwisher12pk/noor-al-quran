@@ -11,6 +11,7 @@
 import { fetchVerseAudioUrl, fetchVersesByChapter, WBW_CDN_URL } from "./quranApi";
 import { normalizeAudioUrl } from "@/utils/audioResolver";
 import { CHAPTER_VERSE_COUNTS } from "@/utils/quranMeta";
+import { normalizeIndoPakArabicText } from "@/utils/quranWaqfMarks";
 import { Verse, Word } from "@/types/quran";
 
 export const AUDIO_CACHE_NAME = "noor-quran-audio-v1";
@@ -298,7 +299,15 @@ class OfflineDownloadManager {
     if (!match) return null;
     try {
       const data = await match.json();
-      return data.verses || null;
+      if (!data.verses) return null;
+      return (data.verses as Verse[]).map((v) => ({
+        ...v,
+        text_indopak: v.text_indopak ? normalizeIndoPakArabicText(v.text_indopak) : v.text_indopak,
+        words: v.words?.map((w) => ({
+          ...w,
+          text_indopak: w.text_indopak ? normalizeIndoPakArabicText(w.text_indopak) : w.text_indopak,
+        })),
+      }));
     } catch {
       return null;
     }
@@ -311,7 +320,17 @@ class OfflineDownloadManager {
     const cache = await this.getDataCache();
     if (!cache || !verses || verses.length === 0) return 0;
     const requestKey = `https://offline.noor-quran/data/surah/${chapterId}`;
-    const jsonStr = JSON.stringify({ chapterId, verses, cachedAt: Date.now() });
+
+    const sanitizedVerses = verses.map((v) => ({
+      ...v,
+      text_indopak: v.text_indopak ? normalizeIndoPakArabicText(v.text_indopak) : v.text_indopak,
+      words: v.words?.map((w) => ({
+        ...w,
+        text_indopak: w.text_indopak ? normalizeIndoPakArabicText(w.text_indopak) : w.text_indopak,
+      })),
+    }));
+
+    const jsonStr = JSON.stringify({ chapterId, verses: sanitizedVerses, cachedAt: Date.now() });
     const blob = new Blob([jsonStr], { type: "application/json" });
 
     await cache.put(

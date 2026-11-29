@@ -8,6 +8,7 @@ import { useReadingPreferences } from "@/context/ReadingPreferencesContext";
 import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
 import { useNotes } from "@/context/NotesContext";
 import { WordDetailsModal } from "@/components/modals/WordDetailsModal";
+import { normalizeIndoPakArabicText } from "@/utils/quranWaqfMarks";
 import { Volume2, Info, StickyNote } from "lucide-react";
 
 interface WordByWordProps {
@@ -63,7 +64,8 @@ export function WordByWord({
           const wordNotes = getNotesForWord(word.location);
           const hasNote = wordNotes.length > 0;
           const isIndoPak = prefs.quranScript === "indopak";
-          const displayArabicWord = (isIndoPak && word.text_indopak) ? word.text_indopak : (word.text_uthmani || word.text);
+          const rawWord = (isIndoPak && word.text_indopak) ? word.text_indopak : (word.text_uthmani || word.text);
+          const displayArabicWord = isIndoPak ? normalizeIndoPakArabicText(rawWord) : rawWord;
 
           const showGloss = prefs.showWordByWord !== false;
 

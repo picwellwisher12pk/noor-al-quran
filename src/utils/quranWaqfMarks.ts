@@ -59,12 +59,12 @@ export const WAQF_RULES_REGISTRY: Record<string, WaqfRuleInfo> = {
     badgeText: "text-rose-700 dark:text-rose-300",
     iconType: "dont-stop",
   },
-  // 3. Waqf Lazim (ۘ / مـ)
+  // 3. Waqf Lazim (ۘ / م)
   "\u06D8": {
     code: "\u06D8",
     symbol: "ۘ",
-    displayGlyph: "مـ",
-    nameUrdu: "وقف لازم (مـ)",
+    displayGlyph: "م",
+    nameUrdu: "وقف لازم (م)",
     nameEnglish: "Waqf Lazim (Compulsory Stop)",
     shortAdviceUrdu: "لازماً ٹھہریں (واجب وقف)",
     shortAdviceEnglish: "Must stop here (Mandatory)",
@@ -93,13 +93,13 @@ export const WAQF_RULES_REGISTRY: Record<string, WaqfRuleInfo> = {
     badgeText: "text-sky-700 dark:text-sky-300",
     iconType: "optional",
   },
-  // 5. Al-Waqf Awla (ۗ / قلى)
+  // 5. Al-Waqf Awla (ۗ / قلى / قف)
   "\u06D7": {
     code: "\u06D7",
     symbol: "ۗ",
     displayGlyph: "قلی",
-    nameUrdu: "الوقف أولى (قلى)",
-    nameEnglish: "Al-Waqf Awla (Stopping is Better)",
+    nameUrdu: "الوقف أولى (قلى / قف)",
+    nameEnglish: "Al-Waqf Awla / Qif (Stopping is Better)",
     shortAdviceUrdu: "ٹھہرنا زیادہ بہتر ہے",
     shortAdviceEnglish: "Better to stop",
     ruleUrdu: "یہاں سانس توڑ کر ٹھہرنا زیادہ بہتر اور افضل ہے، اگرچہ ملا کر پڑھنا بھی جائز ہے۔",
@@ -240,3 +240,45 @@ export function extractWaqfMarksFromVerse(arabicText: string): WaqfRuleInfo[] {
 
   return found;
 }
+
+/**
+ * Normalizes Indo-Pak Arabic script text by automatically mapping proprietary
+ * Private Use Area (PUA) characters from Quran datasets into standard, universally
+ * supported Unicode Tajweed Waqf and diacritic characters.
+ *
+ * This eliminates missing-glyph rectangle boxes ("tofu" □) across all fonts
+ * and enables interactive hover/tap tooltips on Tajweed pause marks in Indo-Pak mode.
+ */
+export function normalizeIndoPakArabicText(text?: string | null): string {
+  if (!text) return "";
+
+  // 1. Map proprietary PUA Quranic diacritics to standard Unicode diacritics
+  let normalized = text
+    .replace(/\uE003/g, "\u0656") // Kharhi Zer (Subscript Alef)
+    .replace(/\uE004/g, "\u0657"); // Ulta Pesh (Inverted Damma)
+
+  // 2. Map proprietary PUA Waqf stopping marks to standard Quranic Unicode symbols
+  normalized = normalized
+    .replace(/\uE01E/g, "\u06D7") // Qif (قف) / Al-Waqf Awla (ۗ)
+    .replace(/\uE01A/g, "\u06D6") // Waqf Mujawwaz (ز) / Al-Wasl Awla (ۖ)
+    .replace(/\uE01B/g, "\u06DA") // Waqf Murakh-khas (ص) / Waqf Ja'iz (ۚ)
+    .replace(/\uE01C/g, "\u06D7") // Qeela 'Alayh (ق) / Al-Waqf Awla (ۗ)
+    .replace(/\uE01F/g, "\u06DC"); // Waqfah (وقفہ) / Saktah (ۜ)
+
+  // 3. Remove internal layout marks and duplicate end-of-ayah glyphs
+  normalized = normalized
+    .replace(/\uE021/g, "") // Layout spacing glyph preceding Waqf Mamnoo (ۙ)
+    .replace(/\uE022/g, ""); // Terminal Ayah circle (rendered natively in UI by ۝)
+
+  // 4. Strip any residual unmapped PUA codepoints (U+E000 to U+F8FF)
+  normalized = normalized.replace(/[\uE000-\uF8FF]/g, "");
+
+  // 5. Normalize spacing around stopping marks
+  normalized = normalized
+    .replace(/\s+([ۖۗۘۙۚۛۜؕ])/g, " $1")
+    .replace(/([ۖۗۘۙۚۛۜؕ])\s+/g, "$1 ");
+
+  // 6. Clean dangling zero-width spaces and right-to-left marks at the edges
+  return normalized.replace(/^[\s\u200E\u200F\u200B\u200C\u200D]+|[\s\u200E\u200F\u200B\u200C\u200D]+$/g, "");
+}
+

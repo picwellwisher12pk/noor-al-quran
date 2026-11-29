@@ -1,6 +1,7 @@
 import { Chapter, Verse, Reciter, Juz, Tafsir, SearchResultItem, Word } from "@/types/quran";
 import { offlineStorage } from "./offlineStorage";
 import { isValidVerseKey, sanitizeSearchQuery } from "@/utils/security";
+import { normalizeIndoPakArabicText } from "@/utils/quranWaqfMarks";
 
 const BASE_URL = "https://api.quran.com/api/v4";
 export const AUDIO_CDN_URL = "https://verses.quran.com";
@@ -157,7 +158,14 @@ export async function fetchVersesByChapter(
         const cached = await offlineStorage.getCachedSurahVerses(Number(chapterId));
         if (cached && cached.length > 0) {
           const start = (page - 1) * perPage;
-          const pagedVerses = cached.slice(start, start + perPage);
+          const pagedVerses = cached.slice(start, start + perPage).map((v) => ({
+            ...v,
+            text_indopak: v.text_indopak ? normalizeIndoPakArabicText(v.text_indopak) : v.text_indopak,
+            words: v.words?.map((w) => ({
+              ...w,
+              text_indopak: w.text_indopak ? normalizeIndoPakArabicText(w.text_indopak) : w.text_indopak,
+            })),
+          }));
           if (pagedVerses.length > 0) {
             return {
               verses: pagedVerses,
@@ -226,12 +234,13 @@ export async function fetchVersesByChapter(
         translations.push(urduTranslation);
       }
 
-      // Merge Urdu word-by-word glosses
+      // Merge Urdu word-by-word glosses and auto-normalize Indo-Pak script PUA marks
       const urduVerseWords = dataUr.verses?.[vIdx]?.words;
       const mergedWords = (v.words || []).map((word: Word, wIdx: number) => {
         const urduWord = urduVerseWords?.[wIdx];
         return {
           ...word,
+          text_indopak: word.text_indopak ? normalizeIndoPakArabicText(word.text_indopak) : word.text_indopak,
           translation_urdu: urduWord?.translation
             ? {
                 text: urduWord.translation.text,
@@ -243,6 +252,7 @@ export async function fetchVersesByChapter(
 
       return {
         ...v,
+        text_indopak: v.text_indopak ? normalizeIndoPakArabicText(v.text_indopak) : v.text_indopak,
         words: mergedWords,
         translations,
       };

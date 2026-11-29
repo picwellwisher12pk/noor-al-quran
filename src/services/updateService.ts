@@ -1,4 +1,5 @@
 import { APP_CONFIG } from "@/config/version";
+import { getPlatformType, PlatformType, getPlatformDisplayName } from "@/utils/platform";
 
 export interface AppUpdateAsset {
   name: string;
@@ -17,6 +18,12 @@ export interface AppUpdateInfo {
   htmlUrl: string;
   apkDownloadUrl?: string;
   windowsDownloadUrl?: string;
+  macDownloadUrl?: string;
+  linuxDownloadUrl?: string;
+  targetAsset?: AppUpdateAsset;
+  targetDownloadUrl: string;
+  detectedPlatform: PlatformType;
+  detectedPlatformName: string;
   assets: AppUpdateAsset[];
 }
 
@@ -89,10 +96,36 @@ export async function checkForAppUpdates(): Promise<AppUpdateInfo> {
     assets.find((a) => a.name.includes("-release.apk") || a.name.includes("-signed.apk")) ||
     assets.find((a) => a.type === "apk");
 
-  // Prefer .exe installer on Windows
+  // Prefer .exe installer on Windows, fallback to .msi
   const windowsAsset =
     assets.find((a) => a.name.endsWith(".exe")) ||
     assets.find((a) => a.type === "windows");
+
+  // macOS dmg
+  const macAsset =
+    assets.find((a) => a.name.endsWith(".dmg")) ||
+    assets.find((a) => a.type === "mac");
+
+  // Linux AppImage / deb
+  const linuxAsset =
+    assets.find((a) => a.name.endsWith(".appimage")) ||
+    assets.find((a) => a.type === "linux");
+
+  const platform = getPlatformType();
+  const platformName = getPlatformDisplayName();
+
+  let targetAsset: AppUpdateAsset | undefined;
+  if (platform === "windows") {
+    targetAsset = windowsAsset;
+  } else if (platform === "android") {
+    targetAsset = apkAsset;
+  } else if (platform === "mac") {
+    targetAsset = macAsset;
+  } else if (platform === "linux") {
+    targetAsset = linuxAsset;
+  }
+
+  const targetDownloadUrl = targetAsset?.downloadUrl || release.html_url || `https://github.com/${repo}/releases`;
 
   return {
     hasUpdate,
@@ -104,8 +137,23 @@ export async function checkForAppUpdates(): Promise<AppUpdateInfo> {
     htmlUrl: release.html_url || `https://github.com/${repo}/releases`,
     apkDownloadUrl: apkAsset?.downloadUrl,
     windowsDownloadUrl: windowsAsset?.downloadUrl,
+    macDownloadUrl: macAsset?.downloadUrl,
+    linuxDownloadUrl: linuxAsset?.downloadUrl,
+    targetAsset,
+    targetDownloadUrl,
+    detectedPlatform: platform,
+    detectedPlatformName: platformName,
     assets,
   };
+}
+
+/**
+ * Formats byte size into human readable string (e.g. "84.2 MB")
+ */
+export function formatUpdateSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return "";
+  const mb = bytes / (1024 * 1024);
+  return `${mb.toFixed(1)} MB`;
 }
 
 /**

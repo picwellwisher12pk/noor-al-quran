@@ -6,6 +6,7 @@ import {
   WaqfRuleInfo,
   WAQF_CLUSTER_REGEX,
   isWaqfCluster,
+  normalizeIndoPakArabicText,
 } from "@/utils/quranWaqfMarks";
 import { useLanguage } from "@/context/LanguageContext";
 import { WaqfGuideModal } from "@/components/modals/WaqfGuideModal";
@@ -86,8 +87,11 @@ export function WaqfInteractiveText({
 
   if (!arabicText) return null;
 
+  // Auto-map Indo-Pak PUA characters to standard Quranic Unicode characters
+  const cleanArabicText = normalizeIndoPakArabicText(arabicText);
+
   // Split text by recognized Waqf character clusters
-  const parts = arabicText.split(WAQF_CLUSTER_REGEX);
+  const parts = cleanArabicText.split(WAQF_CLUSTER_REGEX);
 
   // Viewport-relative fixed coordinates calculation (PREVENTS ALL CONTAINER CROPPING)
   const calculateCoords = (
@@ -283,21 +287,21 @@ export function WaqfInteractiveText({
             <span
               key={tooltipKey}
               data-waqf-container="true"
-              className="relative inline-block"
+              className="relative inline-flex items-center justify-center align-middle mx-0.5"
               onMouseEnter={(e) => handleMouseEnter(e, tooltipKey, rule)}
               onMouseLeave={handleMouseLeave}
               onTouchStart={(e) => handleTouchStart(e, tooltipKey, rule)}
               onTouchMove={handleTouchMove}
               onTouchEnd={(e) => handleTouchEnd(e, tooltipKey, rule)}
             >
-              {/* Color-Coded Waqf Character with Comfortable Hit Box */}
+              {/* Delicate Small Waqf Character Vertically Centered */}
               <span
                 title={defaultBrowserTooltip}
-                className={`inline-flex items-center justify-center min-w-[0.9em] px-0.5 py-0.5 font-arabic font-bold transition-all duration-150 cursor-pointer select-none hover:scale-125 ${getWaqfColorClass(
+                className={`inline-flex items-center justify-center text-[0.32em] px-0.5 font-arabic font-bold transition-all duration-150 cursor-pointer select-none hover:scale-125 align-middle leading-none ${getWaqfColorClass(
                   rule
                 )}`}
               >
-                {part}
+                {rule.displayGlyph || part}
               </span>
 
               {/* Viewport-Fixed Tooltip Overlay (CANNOT BE CROPPED BY ANY CONTAINER) */}

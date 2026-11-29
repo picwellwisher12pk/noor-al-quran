@@ -17,7 +17,7 @@ import { MobileReaderBar } from "@/components/mobile/MobileReaderBar";
 import { MobileAyahActionDock } from "@/components/mobile/MobileAyahActionDock";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { useSearchParams } from "next/navigation";
-import { Loader2, ArrowUp, History, X } from "lucide-react";
+import { Loader2, ArrowUp, History, X, Compass } from "lucide-react";
 
 interface SurahReaderProps {
   chapter: Chapter;
@@ -35,6 +35,11 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
   const [tafsirAyahKey, setTafsirAyahKey] = useState<string | null>(null);
   const [tafsirArabicText, setTafsirArabicText] = useState<string>("");
   const [showScrollTop, setShowScrollTop] = useState(false);
+
+  // Gentle Scroll-Centering & Manual Navigation Tracking
+  const [isDetachedFromRecitation, setIsDetachedFromRecitation] = useState(false);
+  const [isRecitingVerseOffscreen, setIsRecitingVerseOffscreen] = useState(false);
+  const userManuallyScrolledRef = useRef(false);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const infiniteSentinelRef = useRef<HTMLDivElement>(null);
@@ -69,7 +74,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
   const { prefs } = useReadingPreferences();
   const { isUrdu } = useLanguage();
   const { setActiveChapterId, setActiveAyahNumber, activeAyahNumber, readingMode, selectedAyahKey } = useDesktopWorkspace();
-  const { currentVerseKey, currentChapterId, isPlaying, updateVersesQueue } = useAudio();
+  const { currentVerseKey, currentChapterId, isPlaying, updateVersesQueue, isPlayingBismillah } = useAudio();
 
   // Sync loaded verses with audio queue
   useEffect(() => {
@@ -281,6 +286,38 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     [chapter.id, prefs.selectedUrduTranslationId, isUrdu]
   );
 
+  // Listen for user wheel or touch interaction to distinguish intentional manual browsing
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const onUserInteract = () => {
+      userManuallyScrolledRef.current = true;
+    };
+
+    container.addEventListener("wheel", onUserInteract, { passive: true });
+    container.addEventListener("touchmove", onUserInteract, { passive: true });
+    return () => {
+      container.removeEventListener("wheel", onUserInteract);
+      container.removeEventListener("touchmove", onUserInteract);
+    };
+  }, []);
+
+  // Reset scroll detachment when playback stops or chapter switches
+  useEffect(() => {
+    if (!isPlaying) {
+      setIsDetachedFromRecitation(false);
+      setIsRecitingVerseOffscreen(false);
+      userManuallyScrolledRef.current = false;
+    }
+  }, [isPlaying]);
+
+  useEffect(() => {
+    setIsDetachedFromRecitation(false);
+    setIsRecitingVerseOffscreen(false);
+    userManuallyScrolledRef.current = false;
+  }, [chapter.id]);
+
   // Track scroll container for Scroll-to-Top visibility, user-scroll activation, and bottom auto-load
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -289,6 +326,23 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     const handleScroll = () => {
       if (!isProgrammaticScrollRef.current) {
         hasUserScrolledRef.current = true;
+
+        // If user manually scrolls during active recitation, check if reciting ayah left viewport
+        if (userManuallyScrolledRef.current && isPlaying && currentChapterId === chapter.id && currentVerseKey) {
+          const playingNum = Number(currentVerseKey.split(":")[1]);
+          const recitingEl = document.getElementById(`ayah-${playingNum}`);
+          if (recitingEl) {
+            const rect = recitingEl.getBoundingClientRect();
+            const contRect = container.getBoundingClientRect();
+            const isOff = rect.bottom < contRect.top + 30 || rect.top > contRect.bottom - 60;
+            setIsRecitingVerseOffscreen(isOff);
+            if (isOff) {
+              setIsDetachedFromRecitation(true);
+            } else {
+              setIsDetachedFromRecitation(false);
+            }
+          }
+        }
       }
       setShowScrollTop(container.scrollTop > 400);
 
@@ -306,7 +360,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
 
     container.addEventListener("scroll", handleScroll, { passive: true });
     return () => container.removeEventListener("scroll", handleScroll);
-  }, [loadMoreVerses]);
+  }, [loadMoreVerses, isPlaying, currentChapterId, chapter.id, currentVerseKey]);
 
   // Infinite Scroll IntersectionObserver on sentinel: loads next batch thousands of pixels in advance
   useEffect(() => {
@@ -439,33 +493,85 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     loadPagesUpTo,
   ]);
 
-  // Keep reciting verse in view via smooth auto-scrolling
+  // Smoothly center the reciting verse back into view and re-attach auto-scroll
+  const handleRecenterRecitation = useCallback(() => {
+    if (!currentVerseKey) return;
+    const parts = currentVerseKey.split(":");
+    const ayahNum = Number(parts[1]) || 1;
+    const el = document.getElementById(`ayah-${ayahNum}`);
+    if (el) {
+      isProgrammaticScrollRef.current = true;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setIsDetachedFromRecitation(false);
+      setIsRecitingVerseOffscreen(false);
+      userManuallyScrolledRef.current = false;
+      setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 700);
+    }
+  }, [currentVerseKey]);
+
+  // Gentle scroll centering: keeps reciting verse in view without fighting manual navigation
   useEffect(() => {
-    if (!isPlaying || currentChapterId !== chapter.id || !currentVerseKey) return;
-    if (!prefs.autoScroll) return;
+    if (!isPlaying || currentChapterId !== chapter.id || !currentVerseKey) {
+      setIsRecitingVerseOffscreen(false);
+      return;
+    }
+
+    // While pre-verse Bismillah is being recited, keep viewport steady until the actual verse begins
+    if (isPlayingBismillah) {
+      return;
+    }
 
     const parts = currentVerseKey.split(":");
     const ayahNum = Number(parts[1]) || 1;
+
+    // If user has intentionally scrolled away to browse, do not pull viewport back
+    if (isDetachedFromRecitation) {
+      const el = document.getElementById(`ayah-${ayahNum}`);
+      if (el && scrollContainerRef.current) {
+        const rect = el.getBoundingClientRect();
+        const contRect = scrollContainerRef.current.getBoundingClientRect();
+        setIsRecitingVerseOffscreen(rect.bottom < contRect.top + 30 || rect.top > contRect.bottom - 60);
+      }
+      return;
+    }
+
+    if (!prefs.autoScroll) return;
+
+    // Soft threshold centering: only gently scroll if verse is moving out of comfortable reading zone
     const timer = setTimeout(() => {
       const el = document.getElementById(`ayah-${ayahNum}`);
-      if (el) {
-        const container = scrollContainerRef.current;
-        if (container) {
-          const rect = el.getBoundingClientRect();
-          const contRect = container.getBoundingClientRect();
-          if (rect.top < contRect.top || rect.bottom > contRect.bottom) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-          }
+      const container = scrollContainerRef.current;
+      if (el && container) {
+        const rect = el.getBoundingClientRect();
+        const contRect = container.getBoundingClientRect();
+
+        // Comfortable reading zone (50px below header, 120px above bottom controls)
+        const isComfortablyVisible =
+          rect.top >= contRect.top + 50 &&
+          rect.bottom <= contRect.bottom - 120;
+
+        if (!isComfortablyVisible) {
+          isProgrammaticScrollRef.current = true;
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(() => {
+            isProgrammaticScrollRef.current = false;
+          }, 600);
         }
+        setIsRecitingVerseOffscreen(false);
       }
-    }, 150);
+    }, 120);
+
     return () => clearTimeout(timer);
   }, [
     currentVerseKey,
     currentChapterId,
     chapter.id,
     isPlaying,
+    isPlayingBismillah,
     prefs.autoScroll,
+    isDetachedFromRecitation,
     verses.length,
   ]);
 
@@ -645,15 +751,37 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
 
           {/* Bismillah Decoration */}
           {showBismillah && (
-            <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)]">
+            <div
+              className={`mt-3 pt-2.5 border-t border-[var(--border-subtle)] transition-all duration-200 ${
+                isPlayingBismillah
+                  ? "bg-[var(--primary)]/5 rounded-xl py-3 px-2 border border-[var(--primary)]/20 shadow-xs"
+                  : ""
+              }`}
+            >
               <div
-                className={`font-arabic text-[var(--primary)] font-bold leading-relaxed ${
+                className={`font-arabic text-[var(--primary)] font-bold leading-relaxed transition-transform duration-200 ${
                   isCompact ? "text-xl sm:text-2xl" : "text-2xl"
-                }`}
+                } ${isPlayingBismillah ? "scale-105" : ""}`}
                 dir="rtl"
               >
                 بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
               </div>
+
+              {/* Bismillah Live Playback Badge */}
+              {isPlayingBismillah && (
+                <div className="flex items-center justify-center gap-1.5 mt-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium animate-in fade-in">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  <span>
+                    {isUrdu
+                      ? "تلاوت شروع کرنے سے پہلے تسمیہ (بسم اللہ) پڑھی جا رہی ہے..."
+                      : "Reciting Bismillah before verse begins..."}
+                  </span>
+                </div>
+              )}
+
               {isUrdu ? (
                 <p className="text-[12px] font-urdu text-[var(--urdu-color)] mt-0.5" dir="rtl">
                   شروع اللہ کے نام سے جو بڑا مہربان نہایت رحم والا ہے
@@ -718,6 +846,32 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
           </div>
         )}
       </div>
+
+      {/* Floating Gentle Re-center Pill when user scrolled away during recitation */}
+      {isPlaying && isDetachedFromRecitation && currentVerseKey && isRecitingVerseOffscreen && (
+        <div className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <button
+            type="button"
+            onClick={handleRecenterRecitation}
+            aria-label={isUrdu ? "تلاوت کی آیت پر واپس جائیں" : "Return to reciting ayah"}
+            className="group flex items-center gap-2.5 px-4 py-2 rounded-full bg-[var(--surface-raised)]/95 hover:bg-[var(--surface-raised)] text-[var(--foreground)] border border-emerald-500/40 shadow-xl backdrop-blur-md text-xs font-semibold transition-all duration-150 cursor-pointer hover:scale-105 active:scale-95 hover:border-emerald-500"
+          >
+            {/* Glowing audio indicator */}
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+
+            <span>
+              {isUrdu
+                ? `آیت ${currentVerseKey.split(":")[1]} تلاوت ہو رہی ہے • فوکس کریں`
+                : `Reciting Ayah ${currentVerseKey.split(":")[1]} • Tap to center`}
+            </span>
+
+            <Compass className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 group-hover:rotate-45 transition-transform" />
+          </button>
+        </div>
+      )}
 
       {/* Scroll to Top Floating Button */}
       {showScrollTop && (

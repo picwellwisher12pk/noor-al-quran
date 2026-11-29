@@ -18,12 +18,14 @@ import {
   Smartphone,
   Laptop,
 } from "lucide-react";
+import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
 
 export function UpdateChecker() {
   const { isUrdu } = useLanguage();
   const [status, setStatus] = useState<"idle" | "checking" | "success" | "error">("idle");
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
 
   const handleCheckUpdates = async () => {
     setStatus("checking");
@@ -39,11 +41,8 @@ export function UpdateChecker() {
     }
   };
 
-  const formatFileSize = (bytes: number) => {
-    if (!bytes || bytes <= 0) return "";
-    const mb = bytes / (1024 * 1024);
-    return `(${mb.toFixed(1)} MB)`;
-  };
+  const isWindows = updateInfo?.detectedPlatform === "windows";
+  const isAndroid = updateInfo?.detectedPlatform === "android";
 
   return (
     <div className="w-full rounded-2xl bg-[var(--surface-raised)] border border-[var(--card-border)] p-4 sm:p-5 shadow-xs text-[var(--foreground)]">
@@ -102,61 +101,60 @@ export function UpdateChecker() {
           {updateInfo.hasUpdate ? (
             /* Update Available Card */
             <div className="space-y-3.5">
-              <div className="p-3.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-950/40 border border-emerald-500/30 flex items-start gap-3">
-                <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-xs sm:text-sm text-emerald-800 dark:text-emerald-200">
-                      {isUrdu ? "نیا ورژن دستیاب ہے!" : "New Version Available!"}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-mono font-bold text-[11px]">
-                      v{updateInfo.latestVersion}
-                    </span>
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-950/40 border border-emerald-500/30 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-xs sm:text-sm text-emerald-800 dark:text-emerald-200">
+                        {isUrdu ? "نیا ورژن دستیاب ہے!" : "New Version Available!"}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-mono font-bold text-[11px]">
+                        v{updateInfo.latestVersion}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--muted-foreground)] mt-1">
+                      {updateInfo.releaseName}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-[var(--muted-foreground)] mt-1">
-                    {updateInfo.releaseName}
-                  </p>
                 </div>
+
+                {/* Primary CTA button that opens the confirmation dialog */}
+                <button
+                  type="button"
+                  onClick={() => setIsPromptModalOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 shrink-0 shadow-sm cursor-pointer active:scale-95 transition-all"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{isUrdu ? "اپ ڈیٹ کی تفصیلات" : "Review & Update"}</span>
+                </button>
               </div>
 
-              {/* Direct Download Actions */}
+              {/* Direct Package Selection */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {/* Android APK Download Button */}
-                {updateInfo.apkDownloadUrl && (
-                  <button
-                    type="button"
-                    onClick={() => openAppUpdateLink(updateInfo.apkDownloadUrl!)}
-                    className="p-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs flex items-center justify-between gap-2 shadow-sm transition-all active:scale-98 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Smartphone className="h-4 w-4 shrink-0" />
-                      <div className="text-left truncate">
-                        <div className="font-bold leading-tight">
-                          {isUrdu ? "اینڈرائیڈ APK ڈاؤنلوڈ کریں" : "Download Android APK"}
-                        </div>
-                        <div className="text-[10px] opacity-80 leading-tight">
-                          {isUrdu ? "براہ راست انسٹال اور اپ ڈیٹ" : "Direct in-place update"}
-                        </div>
-                      </div>
-                    </div>
-                    <Download className="h-4 w-4 shrink-0" />
-                  </button>
-                )}
-
                 {/* Windows Desktop Setup Download Button */}
                 {updateInfo.windowsDownloadUrl && (
                   <button
                     type="button"
-                    onClick={() => openAppUpdateLink(updateInfo.windowsDownloadUrl!)}
-                    className="p-3 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-[var(--foreground)] font-semibold text-xs flex items-center justify-between gap-2 transition-all active:scale-98 cursor-pointer"
+                    onClick={() => setIsPromptModalOpen(true)}
+                    className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all active:scale-98 cursor-pointer ${
+                      isWindows
+                        ? "bg-emerald-500/10 border-emerald-500/40 text-[var(--foreground)]"
+                        : "bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border-[var(--border-subtle)] text-[var(--foreground)]"
+                    }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Laptop className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <div className="text-left truncate">
-                        <div className="font-bold leading-tight">
-                          {isUrdu ? "ونڈوز انسٹالر ڈاؤنلوڈ کریں" : "Download Windows Installer"}
+                      <div className="truncate">
+                        <div className="font-bold text-xs leading-tight flex items-center gap-1.5">
+                          <span>{isUrdu ? "ونڈوز انسٹالر" : "Windows Installer"}</span>
+                          {isWindows && (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-600 text-white font-semibold">
+                              {isUrdu ? "تجویز کردہ" : "Recommended"}
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[10px] text-[var(--muted-foreground)] leading-tight">
+                        <div className="text-[10px] text-[var(--muted-foreground)] leading-tight mt-0.5">
                           .exe setup installer
                         </div>
                       </div>
@@ -164,28 +162,43 @@ export function UpdateChecker() {
                     <Download className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />
                   </button>
                 )}
-              </div>
 
-              {/* Android update helping instructions */}
-              <div className="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] text-[var(--muted-foreground)] space-y-1">
-                <p className="font-semibold text-[var(--foreground)]">
-                  {isUrdu ? "موبائل پر اپ ڈیٹ کا طریقہ کار:" : "How in-place mobile update works:"}
-                </p>
-                <p>
-                  {isUrdu
-                    ? "1. بٹن دبانے پر نیا APK فوری ڈاؤن لوڈ ہونا شروع ہو جائے گا۔"
-                    : "1. Tapping 'Download Android APK' immediately starts downloading the package."}
-                </p>
-                <p>
-                  {isUrdu
-                    ? "2. نوٹیفکیشن بار سے فائل پر کلک کریں اور 'Update' کا بٹن دبائیں۔"
-                    : "2. Tap the completed download in your notifications and tap 'Update'."}
-                </p>
-                <p>
-                  {isUrdu
-                    ? "3. آپ کے تمام بُک مارکس، نوٹس اور ڈیٹا مکمل محفوظ رہیں گے۔"
-                    : "3. All your bookmarks, saved notes, and reading history will stay 100% intact."}
-                </p>
+                {/* Android APK Download Button */}
+                {updateInfo.apkDownloadUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isAndroid) {
+                        setIsPromptModalOpen(true);
+                      } else {
+                        openAppUpdateLink(updateInfo.apkDownloadUrl!);
+                      }
+                    }}
+                    className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all active:scale-98 cursor-pointer ${
+                      isAndroid
+                        ? "bg-emerald-500/10 border-emerald-500/40 text-[var(--foreground)]"
+                        : "bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border-[var(--border-subtle)] text-[var(--foreground)]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Smartphone className="h-4 w-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <div className="truncate">
+                        <div className="font-bold text-xs leading-tight flex items-center gap-1.5">
+                          <span>{isUrdu ? "اینڈرائیڈ APK" : "Android Package"}</span>
+                          {isAndroid && (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-teal-600 text-white font-semibold">
+                              {isUrdu ? "تجویز کردہ" : "Recommended"}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-[var(--muted-foreground)] leading-tight mt-0.5">
+                          .apk direct install
+                        </div>
+                      </div>
+                    </div>
+                    <Download className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />
+                  </button>
+                )}
               </div>
 
               {/* Full Changelog Link */}
@@ -218,6 +231,13 @@ export function UpdateChecker() {
           )}
         </div>
       )}
+
+      {/* Confirmation & Details Modal before downloading */}
+      <UpdatePromptModal
+        isOpen={isPromptModalOpen}
+        onClose={() => setIsPromptModalOpen(false)}
+        updateInfo={updateInfo}
+      />
     </div>
   );
 }

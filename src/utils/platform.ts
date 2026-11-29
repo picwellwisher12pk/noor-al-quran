@@ -19,6 +19,47 @@ export function isMac(): boolean {
   return /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 
+export function isWindows(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Win/i.test(navigator.platform || navigator.userAgent);
+}
+
+export function isAndroid(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android/i.test(navigator.userAgent);
+}
+
+export function isLinux(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Linux/i.test(navigator.platform || navigator.userAgent) && !isAndroid();
+}
+
+export type PlatformType = "windows" | "android" | "mac" | "linux" | "web";
+
+export function getPlatformType(): PlatformType {
+  if (isAndroid()) return "android";
+  if (isWindows()) return "windows";
+  if (isMac()) return "mac";
+  if (isLinux()) return "linux";
+  return "web";
+}
+
+export function getPlatformDisplayName(): string {
+  const p = getPlatformType();
+  switch (p) {
+    case "windows":
+      return "Windows";
+    case "android":
+      return "Android";
+    case "mac":
+      return "macOS";
+    case "linux":
+      return "Linux";
+    default:
+      return "Web";
+  }
+}
+
 /**
  * Safely closes the application window in Tauri,
  * or navigates to the root home route in web browser mode.
