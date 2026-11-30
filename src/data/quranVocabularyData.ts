@@ -1,4 +1,5 @@
 import vocabAudioMap from "./quranVocabAudioMap.json";
+import top375Extras from "./quranVocabularyTop375.json";
 
 /**
  * Authentic 70% Quranic Vocabulary Dataset
@@ -2417,7 +2418,10 @@ const rawVocabulary: QuranVocabWord[] = [
 
 const typedVocabAudioMap = vocabAudioMap as Record<string, string>;
 
-export const QURAN_70_VOCABULARY: QuranVocabWord[] = rawVocabulary.map((word) => ({
+export const QURAN_70_VOCABULARY: QuranVocabWord[] = [
+  ...rawVocabulary,
+  ...(top375Extras as QuranVocabWord[]),
+].map((word) => ({
   ...word,
   audioUrl: typedVocabAudioMap[word.id] || word.audioUrl,
 }));

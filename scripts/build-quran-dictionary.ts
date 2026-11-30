@@ -457,12 +457,10 @@ async function buildWordsAndRootsDictionaries(morphMap: Map<string, WordMorpholo
         const root = morph?.root || "";
         const translationEn = (w.translation?.text || "").trim();
         const transliteration = (w.transliteration?.text || "").trim();
-        const rawAudio = w.audio_url || "";
-        const audioUrl = rawAudio
-          ? rawAudio.startsWith("http")
-            ? rawAudio
-            : `${WBW_CDN_BASE}/${rawAudio.replace(/^\/+/, "")}`
-          : "";
+        const sPad = String(chapterId).padStart(3, "0");
+        const aPad = String(v.verse_number).padStart(3, "0");
+        const pPad = String(w.position).padStart(3, "0");
+        const audioUrl = `${WBW_CDN_BASE}/wbw/${sPad}_${aPad}_${pPad}.mp3`;
 
         // Group by lemma + root + posCategory so distinct words stay distinct while inflections group cleanly
         const groupKey = `${lemma}|${root}|${morph?.posCategory || "ism"}`;
