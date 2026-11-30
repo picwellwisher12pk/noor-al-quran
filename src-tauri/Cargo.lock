@@ -2250,7 +2250,7 @@ dependencies = [
 
 [[package]]
 name = "noor-al-quran"
-version = "1.42.8"
+version = "1.44.3"
 dependencies = [
  "log",
  "serde",

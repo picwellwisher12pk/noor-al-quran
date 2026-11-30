@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
 import { useIsMobile } from "@/hooks/useMediaQuery";
@@ -19,6 +19,7 @@ import { SearchModal } from "@/components/modals/SearchModal";
 import { DownloadManagerModal } from "@/components/modals/DownloadManagerModal";
 import { VerseIdentifierModal } from "@/components/modals/VerseIdentifierModal";
 import { AboutModal } from "@/components/modals/AboutModal";
+import { SetupWizardModal, SETUP_WIZARD_STORAGE_KEY } from "@/components/modals/SetupWizardModal";
 import { UpdateNotificationBanner } from "@/components/common/UpdateNotificationBanner";
 import { SadqaJariyaBanner } from "@/components/common/SadqaJariyaBanner";
 
@@ -45,10 +46,25 @@ export function DesktopShell({ children }: DesktopShellProps) {
     setIsDownloadManagerOpen,
     isAboutOpen,
     setIsAboutOpen,
+    isSetupWizardOpen,
+    setIsSetupWizardOpen,
     openSettingsModal,
     isMobileMenuOpen,
     setIsMobileMenuOpen,
   } = useDesktopWorkspace();
+
+  // Launch Setup Wizard automatically on first run inside the app
+  useEffect(() => {
+    if (pathname === "/" || pathname.startsWith("/download")) return;
+    try {
+      const done = localStorage.getItem(SETUP_WIZARD_STORAGE_KEY);
+      if (done !== "true") {
+        setIsSetupWizardOpen(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [pathname, setIsSetupWizardOpen]);
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[var(--background)] text-[var(--foreground)] select-none">
@@ -161,6 +177,13 @@ export function DesktopShell({ children }: DesktopShellProps) {
 
       {/* Gentle Sadaqah Jariyah Dedication Notification */}
       <SadqaJariyaBanner />
+
+      {/* First-Run Interactive Setup Wizard */}
+      <SetupWizardModal
+        isOpen={isSetupWizardOpen}
+        onClose={() => setIsSetupWizardOpen(false)}
+        onOpenDownloadManager={() => setIsDownloadManagerOpen(true)}
+      />
     </div>
   );
 }

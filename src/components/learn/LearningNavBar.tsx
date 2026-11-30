@@ -10,6 +10,7 @@ import {
   Gamepad2,
   Sparkles,
   BookMarked,
+  BookA,
   ShieldAlert,
   Flame,
   Zap,
@@ -73,6 +74,13 @@ export function LearningNavBar() {
       labelEn: "Grammar & Verbs",
       labelUrdu: "قواعد و صرف",
       icon: BookMarked,
+      exact: false,
+    },
+    {
+      href: "/learn/dictionary",
+      labelEn: "Dictionary",
+      labelUrdu: "لغتِ قرآن",
+      icon: BookA,
       exact: false,
     },
   ];

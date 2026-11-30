@@ -47,3 +47,6 @@ src-tauri/target/
 dist-apks/
 *.apk
 *.zip
+
+# dictionary build cache
+data/cache/

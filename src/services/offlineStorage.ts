@@ -387,6 +387,36 @@ class OfflineDownloadManager {
     localStorage.setItem(METADATA_KEY, JSON.stringify(meta));
   }
 
+  /**
+   * Deletes all offline cached text and verse audio for a specific Surah
+   */
+  public async deleteSurah(chapterId: number): Promise<void> {
+    if (typeof window === "undefined" || !("caches" in window)) return;
+    const [dataCache, audioCache] = await Promise.all([
+      this.getDataCache(),
+      this.getAudioCache(),
+    ]);
+
+    if (dataCache) {
+      await dataCache.delete(`https://offline.noor-quran/data/surah/${chapterId}`);
+    }
+
+    if (audioCache) {
+      const keys = await audioCache.keys();
+      const versePrefix = `/audio/verse/`;
+      const suffixMatch = `/${chapterId}:`;
+      await Promise.all(
+        keys
+          .filter((req) => req.url.includes(versePrefix) && req.url.includes(suffixMatch))
+          .map((req) => audioCache.delete(req))
+      );
+    }
+
+    const meta = this.getOfflineMeta();
+    delete meta[chapterId];
+    localStorage.setItem(METADATA_KEY, JSON.stringify(meta));
+  }
+
   // --- High-Level Download Operations ---
 
   /**
@@ -411,6 +441,20 @@ class OfflineDownloadManager {
 
     this.isPaused = false;
     this.isCancelled = false;
+    await this.downloadSurahInternal(chapterId, options, false);
+  }
+
+  private async downloadSurahInternal(
+    chapterId: number,
+    options: {
+      reciterId: number;
+      includeVerseAudio?: boolean;
+      includeWordAudio?: boolean;
+      includeData?: boolean;
+      urduTranslationId?: number;
+    },
+    isBatchItem: boolean
+  ): Promise<number> {
 
     const {
       reciterId = 7,
@@ -427,16 +471,18 @@ class OfflineDownloadManager {
       (includeVerseAudio ? totalAyahs : 0) +
       (includeWordAudio ? totalAyahs * 12 : 0);
 
-    this.notify({
-      status: "downloading",
-      taskTitle: `Downloading Surah ${chapterId} (~${formatBytes(est.totalBytes)})`,
-      currentChapterId: chapterId,
-      totalItems: estimatedTotal,
-      completedItems: 0,
-      totalBytes: 0,
-      estimatedTotalBytes: est.totalBytes,
-      currentItemName: "Fetching Surah text & translations...",
-    });
+    if (!isBatchItem) {
+      this.notify({
+        status: "downloading",
+        taskTitle: `Downloading Surah ${chapterId} (~${formatBytes(est.totalBytes)})`,
+        currentChapterId: chapterId,
+        totalItems: estimatedTotal,
+        completedItems: 0,
+        totalBytes: 0,
+        estimatedTotalBytes: est.totalBytes,
+        currentItemName: "Fetching Surah text & translations...",
+      });
+    }
 
     let completed = 0;
     let bytesSum = 0;
@@ -444,12 +490,12 @@ class OfflineDownloadManager {
 
     try {
       // 1. Fetch & cache all verses for this chapter
-      if (!(await this.waitIfPaused())) return;
+      if (!(await this.waitIfPaused())) return bytesSum;
 
       // Fetch all pages (each page 50 verses)
       const totalPages = Math.ceil(totalAyahs / 50);
       for (let p = 1; p <= totalPages; p++) {
-        if (!(await this.waitIfPaused())) return;
+        if (!(await this.waitIfPaused())) return bytesSum;
         const res = await fetchVersesByChapter(chapterId, p, 50, 20, urduTranslationId);
         fetchedVerses = [...fetchedVerses, ...(res.verses || [])];
       }
@@ -469,7 +515,7 @@ class OfflineDownloadManager {
       // 2. Download Verse Recitation Audios
       if (includeVerseAudio) {
         for (let a = 1; a <= totalAyahs; a++) {
-          if (!(await this.waitIfPaused())) return;
+          if (!(await this.waitIfPaused())) return bytesSum;
 
           const verseKey = `${chapterId}:${a}`;
           this.notify({
@@ -511,7 +557,7 @@ class OfflineDownloadManager {
         // Process in batches of 4 concurrent fetches to avoid throttling
         const batchSize = 4;
         for (let i = 0; i < allWords.length; i += batchSize) {
-          if (!(await this.waitIfPaused())) return;
+          if (!(await this.waitIfPaused())) return bytesSum;
 
           const batch = allWords.slice(i, i + batchSize);
           const results = await Promise.all(
@@ -553,19 +599,95 @@ class OfflineDownloadManager {
         totalBytes: (currentMeta?.totalBytes || 0) + bytesSum,
       });
 
-      this.notify({
-        status: "completed",
-        taskTitle: `Surah ${chapterId} downloaded (${formatBytes(bytesSum)})`,
-        completedItems: this.currentProgress.totalItems,
-        totalBytes: bytesSum,
-        currentItemName: `100% Offline Ready (${formatBytes(bytesSum)} stored on disk)`,
-      });
+      if (!isBatchItem) {
+        this.notify({
+          status: "completed",
+          taskTitle: `Surah ${chapterId} downloaded (${formatBytes(bytesSum)})`,
+          completedItems: this.currentProgress.totalItems,
+          totalBytes: bytesSum,
+          currentItemName: `100% Offline Ready (${formatBytes(bytesSum)} stored on disk)`,
+        });
+      }
+      return bytesSum;
     } catch (e: any) {
       console.error(`Download failed for Surah ${chapterId}:`, e);
+      if (!isBatchItem) {
+        this.notify({
+          status: "error",
+          taskTitle: `Failed to download Surah ${chapterId}`,
+          errorMessage: e?.message || "Download network error",
+        });
+      }
+      return bytesSum;
+    }
+  }
+
+  /**
+   * Downloads a custom batch of Surahs sequentially (used for Juz, multi-select, and Full Quran).
+   */
+  public async downloadChaptersBatch(
+    chapterIds: number[],
+    taskTitle: string,
+    options: {
+      reciterId: number;
+      includeVerseAudio?: boolean;
+      includeWordAudio?: boolean;
+      includeData?: boolean;
+      urduTranslationId?: number;
+    }
+  ): Promise<void> {
+    if (this.currentProgress.status === "downloading") {
+      throw new Error("A download is already in progress");
+    }
+    if (chapterIds.length === 0) return;
+
+    this.isPaused = false;
+    this.isCancelled = false;
+
+    const estTotalBytes = chapterIds.reduce(
+      (sum, c) => sum + estimateSurahBytes(c, options).totalBytes,
+      0
+    );
+
+    this.notify({
+      status: "downloading",
+      taskTitle: `${taskTitle} (~${formatBytes(estTotalBytes)})`,
+      totalItems: chapterIds.length,
+      completedItems: 0,
+      totalBytes: 0,
+      estimatedTotalBytes: estTotalBytes,
+      currentItemName: "Initializing batch download...",
+    });
+
+    let totalBytesSum = 0;
+
+    for (let i = 0; i < chapterIds.length; i++) {
+      const c = chapterIds[i];
+      if (!(await this.waitIfPaused())) break;
+
       this.notify({
-        status: "error",
-        taskTitle: `Failed to download Surah ${chapterId}`,
-        errorMessage: e?.message || "Download network error",
+        taskTitle: `${taskTitle}: Surah ${c} (${i + 1}/${chapterIds.length})`,
+        currentChapterId: c,
+        currentItemName: `Downloading Surah ${c}...`,
+      });
+
+      const surahBytes = await this.downloadSurahInternal(c, options, true);
+      totalBytesSum += surahBytes;
+
+      this.notify({
+        completedItems: i + 1,
+        totalBytes: totalBytesSum,
+      });
+    }
+
+    if (!this.isCancelled) {
+      this.notify({
+        status: "completed",
+        taskTitle: `${taskTitle} complete (${formatBytes(totalBytesSum)})`,
+        completedItems: chapterIds.length,
+        totalItems: chapterIds.length,
+        totalBytes: totalBytesSum,
+        currentItemName: `100% Offline Ready (${formatBytes(totalBytesSum)} stored on disk)`,
       });
     }
   }
@@ -581,55 +703,8 @@ class OfflineDownloadManager {
     includeData?: boolean;
     urduTranslationId?: number;
   }): Promise<void> {
-    if (this.currentProgress.status === "downloading") {
-      throw new Error("A download is already in progress");
-    }
-
-    this.isPaused = false;
-    this.isCancelled = false;
-
-    const fullEst = estimateFullQuranBytes(options);
-
-    this.notify({
-      status: "downloading",
-      taskTitle: `Downloading Complete Noble Quran (~${formatBytes(fullEst.totalBytes)})`,
-      totalItems: 114,
-      completedItems: 0,
-      totalBytes: 0,
-      estimatedTotalBytes: fullEst.totalBytes,
-      currentItemName: "Initializing full download...",
-    });
-
-    let totalBytesSum = 0;
-
-    for (let c = 1; c <= 114; c++) {
-      if (!(await this.waitIfPaused())) break;
-
-      this.notify({
-        taskTitle: `Downloading Quran: Surah ${c} of 114 (~${formatBytes(fullEst.totalBytes)})`,
-        currentChapterId: c,
-        currentItemName: `Processing Surah ${c}...`,
-      });
-
-      await this.downloadSurah(c, options);
-
-      totalBytesSum += this.currentProgress.totalBytes;
-      this.notify({
-        completedItems: c,
-        totalBytes: totalBytesSum,
-      });
-    }
-
-    if (!this.isCancelled) {
-      this.notify({
-        status: "completed",
-        taskTitle: `Complete Quran downloaded (${formatBytes(totalBytesSum)})`,
-        completedItems: 114,
-        totalItems: 114,
-        totalBytes: totalBytesSum,
-        currentItemName: `100% Offline Ready (${formatBytes(totalBytesSum)} stored on disk)`,
-      });
-    }
+    const allChapters = Array.from({ length: 114 }, (_, i) => i + 1);
+    await this.downloadChaptersBatch(allChapters, "Downloading Complete Noble Quran", options);
   }
 }
 

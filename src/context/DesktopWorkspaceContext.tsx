@@ -84,6 +84,8 @@ interface DesktopWorkspaceContextType {
   setIsDownloadManagerOpen: (open: boolean) => void;
   isAboutOpen: boolean;
   setIsAboutOpen: (open: boolean) => void;
+  isSetupWizardOpen: boolean;
+  setIsSetupWizardOpen: (open: boolean) => void;
 
   // Mobile specific drawers & sheets
   isMobileSurahDrawerOpen: boolean;
@@ -122,6 +124,7 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
   const [isLiveSettingsOpen, setIsLiveSettingsOpen] = useState(false);
   const [isDownloadManagerOpen, setIsDownloadManagerOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isSetupWizardOpen, setIsSetupWizardOpen] = useState(false);
 
   const openSettingsModal = (tab?: SettingsModalTab) => {
     if (tab) setSettingsTab(tab);
@@ -376,6 +379,8 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
         setIsDownloadManagerOpen,
         isAboutOpen,
         setIsAboutOpen,
+        isSetupWizardOpen,
+        setIsSetupWizardOpen,
 
         isMobileSurahDrawerOpen,
         setIsMobileSurahDrawerOpen,
