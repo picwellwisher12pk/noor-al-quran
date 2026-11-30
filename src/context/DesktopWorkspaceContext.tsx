@@ -84,6 +84,8 @@ interface DesktopWorkspaceContextType {
   setIsDownloadManagerOpen: (open: boolean) => void;
   isAboutOpen: boolean;
   setIsAboutOpen: (open: boolean) => void;
+  isSupportOpen: boolean;
+  setIsSupportOpen: (open: boolean) => void;
   isSetupWizardOpen: boolean;
   setIsSetupWizardOpen: (open: boolean) => void;
 
@@ -124,6 +126,7 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
   const [isLiveSettingsOpen, setIsLiveSettingsOpen] = useState(false);
   const [isDownloadManagerOpen, setIsDownloadManagerOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isSetupWizardOpen, setIsSetupWizardOpen] = useState(false);
 
   const openSettingsModal = (tab?: SettingsModalTab) => {
@@ -379,6 +382,8 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
         setIsDownloadManagerOpen,
         isAboutOpen,
         setIsAboutOpen,
+        isSupportOpen,
+        setIsSupportOpen,
         isSetupWizardOpen,
         setIsSetupWizardOpen,
 

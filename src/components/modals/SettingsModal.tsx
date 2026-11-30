@@ -20,6 +20,7 @@ import { APP_CONFIG } from "@/config/version";
 import NoteEditorModal from "@/components/modals/NoteEditorModal";
 import { UpdateChecker } from "@/components/common/UpdateChecker";
 import { AboutContent } from "@/components/about/AboutContent";
+import { isAnalyticsEnabled, setAnalyticsEnabled } from "@/lib/analytics";
 import {
   Settings,
   Sparkles,
@@ -57,6 +58,8 @@ import {
   Trash2,
   Edit3,
   Info,
+  LifeBuoy,
+  BarChart3,
 } from "lucide-react";
 
 interface SettingsModalProps {
@@ -72,10 +75,11 @@ export function SettingsModal({
   onOpenLiveSettings,
   initialTab,
 }: SettingsModalProps) {
-  const { settingsTab, setSettingsTab, readingMode, setReadingMode, setIsDownloadManagerOpen, setIsVerseIdentifierOpen } =
+  const { settingsTab, setSettingsTab, readingMode, setReadingMode, setIsDownloadManagerOpen, setIsVerseIdentifierOpen, setIsSupportOpen } =
     useDesktopWorkspace();
 
   const [activeTab, setActiveTab] = useState<SettingsModalTab>(initialTab || settingsTab || "theme");
+  const [analyticsOptIn, setAnalyticsOptIn] = useState<boolean>(() => isAnalyticsEnabled());
 
   useEffect(() => {
     if (initialTab) {
@@ -422,7 +426,7 @@ export function SettingsModal({
     { id: "shortcuts", labelEn: "Shortcuts Cheat Sheet", labelUr: "شارٹ کٹس", icon: Command },
     { id: "live", labelEn: "Live Settings Panel", labelUr: "لائیو ترتیبات", icon: Sliders },
     { id: "storage", labelEn: "Storage & Offline", labelUr: "آف لائن ڈیٹا", icon: CloudDownload },
-    { id: "updates", labelEn: "Updates & Releases", labelUr: "ایپ اپ ڈیٹس", icon: RefreshCw },
+    { id: "updates", labelEn: "Updates & Support", labelUr: "اپ ڈیٹس اور سپورٹ", icon: RefreshCw },
     { id: "about", labelEn: "About & Sadaqah Jariyah", labelUr: "تعارف و صدقہ جاریہ", icon: Info },
   ];
 
@@ -1817,10 +1821,79 @@ export function SettingsModal({
             </div>
           )}
 
-          {/* TAB 13: Updates & Releases */}
+          {/* TAB 13: Updates, Support & Privacy */}
           {activeTab === "updates" && (
             <div className="space-y-4">
               <UpdateChecker />
+
+              {/* Support & Feedback Card */}
+              <div className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <LifeBuoy className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <h4 className="text-sm font-semibold text-[var(--foreground)]">
+                        {isUrdu ? "سپورٹ اور تاثرات" : "Support & Feedback"}
+                      </h4>
+                    </div>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      {isUrdu
+                        ? "کوئی مسئلہ رپورٹ کریں، نئی تجویز دیں یا براہ راست پیغام بھیجیں۔"
+                        : "Report a bug, request a feature, or send a direct message to the developer."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      setIsSupportOpen(true);
+                    }}
+                    className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                  >
+                    {isUrdu ? "پیغام بھیجیں" : "Send Feedback"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Privacy & Anonymous Analytics Toggle */}
+              <div className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <BarChart3 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <h4 className="text-sm font-semibold text-[var(--foreground)]">
+                        {isUrdu ? "گمنام ایپ اینالیٹکس" : "Anonymous Usage Analytics"}
+                      </h4>
+                    </div>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      {isUrdu
+                        ? "بغیر کسی ذاتی معلومات یا تلاوت کی تاریخ کے، ایپ کی کارکردگی بہتر بنانے میں مدد کریں۔"
+                        : "Help improve Noor Al-Quran with anonymous crash-free usage counts. Reading history and personal data are never tracked."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={analyticsOptIn}
+                    onClick={() => {
+                      const next = !analyticsOptIn;
+                      setAnalyticsOptIn(next);
+                      setAnalyticsEnabled(next);
+                    }}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      analyticsOptIn
+                        ? "bg-emerald-600"
+                        : "bg-[var(--border-subtle)]"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        analyticsOptIn ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

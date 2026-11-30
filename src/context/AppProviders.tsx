@@ -11,6 +11,7 @@ import { KhatmahProvider } from "@/context/KhatmahContext";
 import { ReadingActivityProvider } from "@/context/ReadingActivityContext";
 import { DesktopWorkspaceProvider } from "@/context/DesktopWorkspaceContext";
 import { GoogleAuthProvider } from "@/context/GoogleAuthContext";
+import { AnalyticsProvider } from "@/components/common/AnalyticsProvider";
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -33,6 +34,7 @@ export function AppProviders({ children }: AppProvidersProps) {
                   <ReadingActivityProvider>
                     <DesktopWorkspaceProvider>
                       <GoogleAuthProvider>
+                        <AnalyticsProvider />
                         {children}
                       </GoogleAuthProvider>
                     </DesktopWorkspaceProvider>

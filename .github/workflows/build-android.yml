@@ -171,6 +171,10 @@ jobs:
       - name: Build Android Release APK
         env:
           NDK_HOME: ${{ env.NDK_HOME }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
+          NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
         shell: bash
         run: |
           echo "[CI] Building Release APK — v${{ env.APP_VERSION }}..."

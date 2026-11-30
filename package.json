@@ -1,6 +1,6 @@
 {
   "name": "noor-al-quran",
-  "version": "1.44.6",
+  "version": "1.45.0",
   "private": true,
   "scripts": {
     "sync:version": "bun run scripts/sync-version.ts",
@@ -33,11 +33,13 @@
     "release:major": "bun run scripts/release.ts major"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-opener": "^2.7.2",
     "clsx": "^2.1.1",
     "lucide-react": "^1.60.0",
     "next": "16.4.6",
+    "posthog-js": "^1.456.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.0",

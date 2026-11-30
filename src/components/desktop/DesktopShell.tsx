@@ -19,6 +19,7 @@ import { SearchModal } from "@/components/modals/SearchModal";
 import { DownloadManagerModal } from "@/components/modals/DownloadManagerModal";
 import { VerseIdentifierModal } from "@/components/modals/VerseIdentifierModal";
 import { AboutModal } from "@/components/modals/AboutModal";
+import { SupportModal } from "@/components/modals/SupportModal";
 import { SetupWizardModal, SETUP_WIZARD_STORAGE_KEY } from "@/components/modals/SetupWizardModal";
 import { UpdateNotificationBanner } from "@/components/common/UpdateNotificationBanner";
 import { SadqaJariyaBanner } from "@/components/common/SadqaJariyaBanner";
@@ -46,6 +47,8 @@ export function DesktopShell({ children }: DesktopShellProps) {
     setIsDownloadManagerOpen,
     isAboutOpen,
     setIsAboutOpen,
+    isSupportOpen,
+    setIsSupportOpen,
     isSetupWizardOpen,
     setIsSetupWizardOpen,
     openSettingsModal,
@@ -173,6 +176,12 @@ export function DesktopShell({ children }: DesktopShellProps) {
           setIsAboutOpen(false);
           openSettingsModal("updates");
         }}
+      />
+
+      {/* Support & Feedback Modal */}
+      <SupportModal
+        isOpen={isSupportOpen}
+        onClose={() => setIsSupportOpen(false)}
       />
 
       {/* Gentle Sadaqah Jariyah Dedication Notification */}

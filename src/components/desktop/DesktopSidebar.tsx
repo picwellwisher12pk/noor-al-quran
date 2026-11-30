@@ -27,6 +27,7 @@ import {
   Settings,
   Download,
   Info,
+  LifeBuoy,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -54,6 +55,7 @@ export function DesktopSidebar() {
     setActiveChapterId,
     openSettingsModal,
     setIsAboutOpen,
+    setIsSupportOpen,
   } = useDesktopWorkspace();
 
   const { bookmarks, lastRead, removeBookmark } = useBookmarks();
@@ -339,6 +341,16 @@ export function DesktopSidebar() {
           >
             <Download className="h-4 w-4" />
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsSupportOpen(true)}
+            className="p-2 rounded-xl text-[var(--muted-foreground)] hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-[var(--surface-card)] transition-colors cursor-pointer"
+            title={isUrdu ? "سپورٹ اور تاثرات" : "Support & Feedback"}
+            aria-label="Support & Feedback"
+          >
+            <LifeBuoy className="h-4 w-4" />
+          </button>
 
           <button
             type="button"
