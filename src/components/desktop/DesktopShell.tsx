@@ -13,6 +13,7 @@ import { MobileBottomNav } from "@/components/mobile/MobileBottomNav";
 import { MobileSurahDrawer } from "@/components/mobile/MobileSurahDrawer";
 import { MobileInspectorSheet } from "@/components/mobile/MobileInspectorSheet";
 import { MobileAudioBar } from "@/components/mobile/MobileAudioBar";
+import { MobileMenuSheet } from "@/components/mobile/MobileMenuSheet";
 import { SettingsModal } from "@/components/modals/SettingsModal";
 import { DraggableSettingsPanel } from "@/components/modals/DraggableSettingsPanel";
 import { SearchModal } from "@/components/modals/SearchModal";
@@ -99,6 +100,7 @@ export function DesktopShell({ children }: DesktopShellProps) {
           {/* 5. Mobile Drawers & Sheets */}
           <MobileSurahDrawer />
           <MobileInspectorSheet />
+          <MobileMenuSheet />
         </>
       ) : (
         /* ================= DESKTOP / TABLET VIEWPORT (>= 768px) ================= */
@@ -140,14 +142,12 @@ export function DesktopShell({ children }: DesktopShellProps) {
 
       {/* Unified Master Settings & App Menu Modal */}
       <SettingsModal
-        isOpen={isSettingsOpen || isMobileMenuOpen}
+        isOpen={isSettingsOpen}
         onClose={() => {
           setIsSettingsOpen(false);
-          setIsMobileMenuOpen(false);
         }}
         onOpenLiveSettings={() => {
           setIsSettingsOpen(false);
-          setIsMobileMenuOpen(false);
           setIsLiveSettingsOpen(true);
         }}
       />

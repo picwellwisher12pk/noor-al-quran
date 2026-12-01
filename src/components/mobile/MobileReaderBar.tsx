@@ -15,6 +15,7 @@ import {
   Layers,
   Sparkles,
   BookOpen,
+  Menu,
 } from "lucide-react";
 import Link from "next/link";
 import { Verse } from "@/types/quran";
@@ -40,7 +41,7 @@ export function MobileReaderBar({
   const { prefs, setArabicFontSize } = useReadingPreferences();
   const { isPlaying, playSurah, togglePlayPause, currentChapterId } = useAudio();
   const { isUrdu } = useLanguage();
-  const { setIsMobileSurahDrawerOpen } = useDesktopWorkspace();
+  const { setIsMobileSurahDrawerOpen, setIsMobileMenuOpen } = useDesktopWorkspace();
 
   const [isJumpOpen, setIsJumpOpen] = useState(false);
   const [ayahInput, setAyahInput] = useState("");
@@ -195,6 +196,17 @@ export function MobileReaderBar({
             title="Browse all Surahs"
           >
             <Layers className="h-4 w-4" />
+          </button>
+
+          {/* App Menu Button (Downloads, Support, About, Settings) */}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(true)}
+            aria-label="Open App Menu"
+            className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95"
+            title="App Menu & Resources"
+          >
+            <Menu className="h-4 w-4" />
           </button>
         </div>
       </div>
