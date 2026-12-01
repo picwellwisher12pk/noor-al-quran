@@ -164,7 +164,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
           NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
-        run: bun run tauri:build
+        run: bunx tauri build
 
       # ── Stage installers & signatures ─────────────────────────
       - name: Stage Desktop Installers
@@ -388,10 +388,14 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          cp updater/latest.json /tmp/latest.json
+          git fetch origin main
+          git checkout -B main origin/main
+          cp /tmp/latest.json updater/latest.json
           git add updater/latest.json
           if git diff --cached --quiet; then
             echo "No changes to updater manifest."
           else
             git commit -m "chore: update updater manifest to v${{ env.APP_VERSION }}"
-            git push origin HEAD:main || git push origin HEAD:$(git remote show origin | grep 'HEAD branch' | cut -d' ' -f5)
+            git push origin main
           fi
