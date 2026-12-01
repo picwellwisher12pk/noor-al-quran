@@ -70,9 +70,9 @@ export function UpdateNotificationBanner() {
     <>
       <aside
         aria-label="App update announcement"
-        className="w-full flex-none bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white px-3 py-2 text-xs shadow-md z-40 select-none animate-in fade-in slide-in-from-top-2"
+        className="w-full flex-none bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white pt-[env(safe-area-inset-top,0px)] text-xs shadow-md z-40 select-none animate-in fade-in slide-in-from-top-2"
       >
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2.5">
+        <div className="max-w-6xl mx-auto px-3 py-2 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <div className="p-1 rounded-lg bg-white/20 shrink-0">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
