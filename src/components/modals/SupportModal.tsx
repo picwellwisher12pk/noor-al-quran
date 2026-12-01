@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { Modal } from "@/components/common/Modal";
 import { useLanguage } from "@/context/LanguageContext";
 import { APP_CONFIG } from "@/config/version";
@@ -57,20 +57,20 @@ export function SupportModal({ isOpen, onClose }: SupportModalProps) {
 
   const platform = typeof window !== "undefined" ? detectAppPlatform() : "web";
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setSubject("");
     setMessage("");
     setReplyEmail("");
     setErrorMsg(null);
     setSubmitted(false);
-  };
+  }, []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (submitted) {
       resetForm();
     }
     onClose();
-  };
+  }, [submitted, resetForm, onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,7 +180,7 @@ export function SupportModal({ isOpen, onClose }: SupportModalProps) {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* Category Selector */}
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-[var(--foreground)]">
@@ -236,12 +236,17 @@ export function SupportModal({ isOpen, onClose }: SupportModalProps) {
 
           {/* Message */}
           <div className="space-y-1.5">
-            <label
-              htmlFor="support-message"
-              className="block text-xs font-medium text-[var(--foreground)]"
-            >
-              {isUrdu ? "تفصیل" : "Message"}
-            </label>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="support-message"
+                className="block text-xs font-medium text-[var(--foreground)]"
+              >
+                {isUrdu ? "تفصیل" : "Message"}
+              </label>
+              <span className="text-[11px] text-[var(--muted-foreground)]">
+                {message.trim().length}/10 {isUrdu ? "کم از کم" : "min"}
+              </span>
+            </div>
             <textarea
               id="support-message"
               required
@@ -310,12 +315,8 @@ export function SupportModal({ isOpen, onClose }: SupportModalProps) {
             </div>
           )}
 
-          {/* Footer: Auto-diagnostics badge + Submit */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
-            <span className="text-[11px] text-[var(--muted-foreground)]">
-              {isUrdu ? "خودکار معلومات:" : "Attached:"} v{APP_CONFIG.version} •{" "}
-              {platform}
-            </span>
+          {/* Footer: Submit */}
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
             <button
               type="submit"
               disabled={submitting}

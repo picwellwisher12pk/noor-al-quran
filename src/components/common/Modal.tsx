@@ -32,6 +32,11 @@ export function Modal({
   const dragStartPos = useRef({ x: 0, y: 0 });
   const dragStartOffset = useRef({ x: 0, y: 0 });
   const hasDraggedRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Reset offset when modal opens or closes
   useEffect(() => {
@@ -64,7 +69,7 @@ export function Modal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -104,7 +109,7 @@ export function Modal({
       window.removeEventListener("keydown", handleKeyDown);
       previousActiveElement?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (!draggable) return;
