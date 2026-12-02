@@ -1,5 +1,5 @@
 import { APP_CONFIG } from "@/config/version";
-import { getPlatformType, PlatformType, getPlatformDisplayName } from "@/utils/platform";
+import { getPlatformType, PlatformType, getPlatformDisplayName, isTauri } from "@/utils/platform";
 
 export interface AppUpdateAsset {
   name: string;
@@ -154,6 +154,100 @@ export function formatUpdateSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return "";
   const mb = bytes / (1024 * 1024);
   return `${mb.toFixed(1)} MB`;
+}
+
+export interface UpdateDownloadProgress {
+  downloaded: number;
+  total?: number;
+  percent?: number;
+}
+
+export interface InAppUpdateResult {
+  method: "tauri-updater" | "native-package" | "browser";
+  needsRestart: boolean;
+  filePath?: string;
+}
+
+/**
+ * Downloads and installs an app update inside the Tauri app without opening a web browser.
+ * - Desktop (Windows/macOS/Linux): tries `@tauri-apps/plugin-updater` first (silent in-place + relaunch),
+ *   and falls back to in-app Rust download + native installer launch if the updater manifest isn't available.
+ * - Mobile (Android): downloads the `.apk` in-app with live progress and launches the native Android Package Installer.
+ * - Web browser: falls back to opening the download URL.
+ */
+export async function installUpdateInApp(
+  updateInfo: AppUpdateInfo,
+  onProgress?: (progress: UpdateDownloadProgress) => void
+): Promise<InAppUpdateResult> {
+  if (!isTauri()) {
+    await openAppUpdateLink(updateInfo.targetDownloadUrl);
+    return { method: "browser", needsRestart: false };
+  }
+
+  const platform = updateInfo.detectedPlatform;
+
+  // 1. Desktop: Try official Tauri Updater plugin first
+  if (platform !== "android") {
+    try {
+      const { check } = await import("@tauri-apps/plugin-updater");
+      const update = await check();
+      if (update) {
+        let downloaded = 0;
+        let total: number | undefined;
+
+        await update.downloadAndInstall((event) => {
+          if (event.event === "Started") {
+            total = event.data.contentLength;
+            onProgress?.({ downloaded: 0, total, percent: total ? 0 : undefined });
+          } else if (event.event === "Progress") {
+            downloaded += event.data.chunkLength;
+            const percent = total
+              ? Math.min(100, Math.round((downloaded / total) * 100))
+              : undefined;
+            onProgress?.({ downloaded, total, percent });
+          } else if (event.event === "Finished") {
+            onProgress?.({ downloaded: total ?? downloaded, total, percent: 100 });
+          }
+        });
+
+        return { method: "tauri-updater", needsRestart: true };
+      }
+    } catch (err) {
+      console.warn("[UpdateService] Tauri updater unavailable, falling back to in-app package download:", err);
+    }
+  }
+
+  // 2. Android (and Desktop fallback): Download directly inside the app via Rust and open native installer
+  const { invoke } = await import("@tauri-apps/api/core");
+  const { listen } = await import("@tauri-apps/api/event");
+
+  const fileName =
+    updateInfo.targetAsset?.name ||
+    (platform === "android"
+      ? `Noor-Al-Quran-v${updateInfo.latestVersion}-release.apk`
+      : `Noor-Al-Quran-v${updateInfo.latestVersion}-setup`);
+
+  const unlisten = await listen<UpdateDownloadProgress>("update-download-progress", (event) => {
+    onProgress?.(event.payload);
+  });
+
+  try {
+    const filePath = await invoke<string>("download_and_install_package", {
+      url: updateInfo.targetDownloadUrl,
+      fileName,
+    });
+    return { method: "native-package", needsRestart: false, filePath };
+  } finally {
+    unlisten();
+  }
+}
+
+/**
+ * Relaunches the desktop Tauri application after an in-place update.
+ */
+export async function relaunchAfterUpdate(): Promise<void> {
+  const { relaunch } = await import("@tauri-apps/plugin-process");
+  await relaunch();
 }
 
 /**

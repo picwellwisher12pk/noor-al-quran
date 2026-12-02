@@ -160,10 +160,15 @@ jobs:
           if [ -f "$MANIFEST" ]; then
             echo "[CI] Ensuring Android permissions in $MANIFEST..."
             if ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
-              sed -i '/<manifest/a \    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>' "$MANIFEST"
-              echo "[CI] Injected RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, and INTERNET permissions."
+              sed -i '/<manifest/a \    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" \/>' "$MANIFEST"
+              echo "[CI] Injected RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, INTERNET, and REQUEST_INSTALL_PACKAGES permissions."
             else
-              echo "[CI] Permissions already present."
+              if ! grep -q "android.permission.REQUEST_INSTALL_PACKAGES" "$MANIFEST"; then
+                sed -i '/<manifest/a \    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" \/>' "$MANIFEST"
+                echo "[CI] Injected REQUEST_INSTALL_PACKAGES permission."
+              else
+                echo "[CI] Permissions already present."
+              fi
             fi
           fi
 
@@ -183,18 +188,34 @@ jobs:
 
       # ── Sign & Organize ────────────────────────────────────────
       - name: Sign & Organize APKs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
         run: |
           mkdir -p dist-apks
 
-          echo "[CI] Generating ad-hoc signing key..."
-          keytool -genkeypair -v \
-            -keystore release.jks \
-            -alias noor-release \
-            -keyalg RSA -keysize 2048 \
-            -validity 10000 \
-            -storepass noor1234 -keypass noor1234 \
-            -dname "CN=NoorAlQuran, OU=Mobile, O=Noor, C=PK" 2>/dev/null
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "[CI] Decoding persistent signing keystore from GitHub Secrets..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.jks
+            KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KS_ALIAS="${ANDROID_KEY_ALIAS:-noor-release}"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+          else
+            echo "[CI] Generating ad-hoc signing key (persistent secret not set)..."
+            KS_PASS="noor1234"
+            KS_ALIAS="noor-release"
+            KEY_PASS="noor1234"
+            keytool -genkeypair -v \
+              -keystore release.jks \
+              -alias "$KS_ALIAS" \
+              -keyalg RSA -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=NoorAlQuran, OU=Mobile, O=Noor, C=PK" 2>/dev/null
+          fi
 
           APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -n 1)
           ZIPALIGN=$(find $ANDROID_HOME/build-tools -name zipalign   | sort -V | tail -n 1)
@@ -212,9 +233,9 @@ jobs:
               $ZIPALIGN -p -f 4 "$apk" "$aligned"
               $APKSIGNER sign \
                 --ks release.jks \
-                --ks-pass pass:noor1234 \
-                --ks-key-alias noor-release \
-                --key-pass pass:noor1234 \
+                --ks-pass "pass:$KS_PASS" \
+                --ks-key-alias "$KS_ALIAS" \
+                --key-pass "pass:$KEY_PASS" \
                 --out "dist-apks/$signed" \
                 "$aligned"
               rm -f "$aligned"

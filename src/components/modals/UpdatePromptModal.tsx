@@ -5,9 +5,14 @@ import { Modal } from "@/components/common/Modal";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   AppUpdateInfo,
+  UpdateDownloadProgress,
+  InAppUpdateResult,
   formatUpdateSize,
+  installUpdateInApp,
+  relaunchAfterUpdate,
   openAppUpdateLink,
 } from "@/services/updateService";
+import { isTauri } from "@/utils/platform";
 import {
   Sparkles,
   Download,
@@ -18,6 +23,9 @@ import {
   ShieldCheck,
   CheckCircle2,
   Clock,
+  Loader2,
+  RotateCw,
+  AlertCircle,
 } from "lucide-react";
 
 interface UpdatePromptModalProps {
@@ -34,7 +42,10 @@ export function UpdatePromptModal({
   onDismissForNow,
 }: UpdatePromptModalProps) {
   const { isUrdu } = useLanguage();
-  const [downloadStarted, setDownloadStarted] = useState(false);
+  const [downloadState, setDownloadState] = useState<"idle" | "downloading" | "completed" | "error">("idle");
+  const [progress, setProgress] = useState<UpdateDownloadProgress | null>(null);
+  const [updateResult, setUpdateResult] = useState<InAppUpdateResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string>("");
 
   if (!updateInfo) return null;
 
@@ -42,10 +53,32 @@ export function UpdatePromptModal({
   const platform = updateInfo.detectedPlatform;
   const isWindowsPlatform = platform === "windows";
   const isAndroidPlatform = platform === "android";
+  const inNativeApp = isTauri();
 
   const handleStartDownload = async () => {
-    setDownloadStarted(true);
-    await openAppUpdateLink(updateInfo.targetDownloadUrl);
+    setDownloadState("downloading");
+    setErrorMessage("");
+    setProgress({ downloaded: 0, total: targetAsset?.size, percent: 0 });
+    try {
+      const result = await installUpdateInApp(updateInfo, (p) => {
+        setProgress(p);
+      });
+      setUpdateResult(result);
+      setDownloadState("completed");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to download or install update";
+      setErrorMessage(msg);
+      setDownloadState("error");
+    }
+  };
+
+  const handleRestartNow = async () => {
+    try {
+      await relaunchAfterUpdate();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Please restart the app manually.";
+      setErrorMessage(msg);
+    }
   };
 
   const handleRemindLater = () => {
@@ -163,24 +196,79 @@ export function UpdatePromptModal({
           </div>
         )}
 
-        {/* Download State Message */}
-        {downloadStarted && (
+        {/* Download Progress / State Messages */}
+        {downloadState === "downloading" && (
+          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 space-y-2 animate-in fade-in">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+              <div className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" />
+                <span>
+                  {isUrdu ? "ایپ کے اندر اپ ڈیٹ ڈاؤن لوڈ ہو رہی ہے..." : "Downloading update inside app..."}
+                </span>
+              </div>
+              {progress?.percent !== undefined && (
+                <span className="font-mono text-[11px]">{progress.percent}%</span>
+              )}
+            </div>
+            <div className="w-full h-2 rounded-full bg-[var(--surface-raised)] overflow-hidden border border-emerald-500/20">
+              <div
+                className="h-full bg-emerald-600 transition-all duration-200"
+                style={{ width: `${progress?.percent ?? 15}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] opacity-85 font-mono">
+              <span>
+                {progress ? formatUpdateSize(progress.downloaded) || "0.0 MB" : "0.0 MB"}
+                {progress?.total ? ` / ${formatUpdateSize(progress.total)}` : ""}
+              </span>
+              <span>{isUrdu ? "براہ کرم انتظار کریں" : "Please wait"}</span>
+            </div>
+          </div>
+        )}
+
+        {downloadState === "error" && (
+          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 space-y-1.5 animate-in fade-in">
+            <div className="flex items-center gap-2 font-bold text-xs">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{isUrdu ? "اپ ڈیٹ ڈاؤن لوڈ کرنے میں مسئلہ" : "Update download failed"}</span>
+            </div>
+            <p className="text-[11px] opacity-90 pl-6 break-words">{errorMessage}</p>
+          </div>
+        )}
+
+        {downloadState === "completed" && (
           <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 space-y-1 animate-in fade-in">
             <div className="flex items-center gap-2 font-bold text-xs">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>
-                {isUrdu ? "ڈاؤن لوڈ شروع ہو گیا ہے!" : "Download initiated!"}
+                {updateResult?.needsRestart
+                  ? isUrdu
+                    ? "اپ ڈیٹ انسٹال ہو گئی ہے! لاگو کرنے کے لیے ایپ ری اسٹارٹ کریں۔"
+                    : "Update installed! Restart to apply."
+                  : updateResult?.method === "native-package"
+                  ? isUrdu
+                    ? "انسٹالر کھل گیا ہے — جاری رکھنے کے لیے Install / Update دبائیں۔"
+                    : "Installer launched — tap Install / Update to finish."
+                  : isUrdu
+                  ? "ڈاؤن لوڈ شروع ہو گیا ہے!"
+                  : "Download initiated!"}
               </span>
             </div>
-            <p className="text-[11px] opacity-90 pl-6">
-              {isWindowsPlatform
-                ? isUrdu
-                  ? "ڈاؤن لوڈ مکمل ہونے پر سیٹ اپ فائل کو کھول کر انسٹالیشن مکمل کریں۔"
-                  : "When the setup installer finishes downloading, run it to complete the in-place upgrade."
-                : isUrdu
-                ? "ڈاؤن لوڈ مکمل ہونے پر نوٹیفکیشن سے فائل پر کلک کریں اور 'Update' دبائیں۔"
-                : "When downloaded, open the package from notifications to finish updating."}
-            </p>
+            {!updateResult?.needsRestart && (
+              <p className="text-[11px] opacity-90 pl-6">
+                {isAndroidPlatform
+                  ? isUrdu
+                    ? "اگر اینڈرائیڈ اجازت مانگے تو 'Install unknown apps' کی اجازت دیں۔"
+                    : "If prompted by Android, allow installing from this app to complete the update."
+                  : isWindowsPlatform
+                  ? isUrdu
+                    ? "سیٹ اپ ونڈو میں ہدایات پر عمل کر کے اپ گریڈ مکمل کریں۔"
+                    : "Follow the native setup prompt to complete the in-place upgrade."
+                  : isUrdu
+                  ? "پیکیج کھول کر انسٹالیشن مکمل کریں۔"
+                  : "Open the downloaded package to finish updating."}
+              </p>
+            )}
           </div>
         )}
 
@@ -199,32 +287,59 @@ export function UpdatePromptModal({
             <button
               type="button"
               onClick={handleRemindLater}
-              className="px-3.5 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-[var(--foreground)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer flex-1 sm:flex-initial"
+              disabled={downloadState === "downloading"}
+              className="px-3.5 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-[var(--foreground)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 flex-1 sm:flex-initial"
             >
               <Clock className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
               <span>{isUrdu ? "بعد میں یاد دلائیں" : "Remind Me Later"}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleStartDownload}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer flex-1 sm:flex-initial"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>
-                {downloadStarted
-                  ? isUrdu
-                    ? "دوبارہ ڈاؤن لوڈ کریں"
-                    : "Re-download Package"
-                  : isUrdu
-                  ? "ابھی اپ ڈیٹ ڈاؤن لوڈ کریں"
-                  : isWindowsPlatform
-                  ? "Download Windows Installer"
-                  : isAndroidPlatform
-                  ? "Download Android APK"
-                  : "Download & Update"}
-              </span>
-            </button>
+            {downloadState === "completed" && updateResult?.needsRestart ? (
+              <button
+                type="button"
+                onClick={handleRestartNow}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer flex-1 sm:flex-initial"
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+                <span>{isUrdu ? "ابھی ری اسٹارٹ کریں" : "Restart Now"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartDownload}
+                disabled={downloadState === "downloading"}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-60 flex-1 sm:flex-initial"
+              >
+                {downloadState === "downloading" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {downloadState === "downloading"
+                    ? isUrdu
+                      ? "ڈاؤن لوڈ ہو رہا ہے..."
+                      : "Downloading..."
+                    : downloadState === "completed"
+                    ? isUrdu
+                      ? "دوبارہ انسٹالر کھولیں"
+                      : "Re-run Installer"
+                    : downloadState === "error"
+                    ? isUrdu
+                      ? "دوبارہ کوشش کریں"
+                      : "Retry Update"
+                    : !inNativeApp
+                    ? isUrdu
+                      ? "اپ ڈیٹ ڈاؤن لوڈ کریں"
+                      : "Download Update"
+                    : isUrdu
+                    ? "ابھی اپ ڈیٹ انسٹال کریں"
+                    : isAndroidPlatform
+                    ? "Download & Install APK"
+                    : "Download & Install"}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>
