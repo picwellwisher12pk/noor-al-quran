@@ -475,6 +475,66 @@ export function DesktopRightInspector() {
           {/* TAB 1: MORPHOLOGY & GRAMMAR */}
           {activeInspectorTab === "morphology" && (
             <div className="space-y-3">
+              {/* Selected Word Overview & Translation Card */}
+              {selectedWord && (
+                <div className="p-3 rounded-xl bg-[var(--surface-card)] border border-[var(--primary)]/25 space-y-2.5 shadow-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 text-[10px] font-mono font-bold">
+                        {selectedWord.location || `${selectedWord.verse_key || selectedAyahKey || "1:1"}:${selectedWord.position || 1}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const audio = getWordAudioUrl(selectedWord);
+                          if (audio) {
+                            playWord(audio);
+                          } else {
+                            playAudioSafely(undefined, selectedWord.text_uthmani || selectedWord.text);
+                          }
+                        }}
+                        className="p-1.5 rounded-lg bg-[var(--surface-raised)] hover:bg-[var(--primary)]/15 text-[var(--muted-foreground)] hover:text-[var(--primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
+                        title={isUrdu ? "لفظ سنیں" : "Pronounce word"}
+                        aria-label={isUrdu ? "لفظ سنیں" : "Pronounce word"}
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-arabic text-2xl font-bold text-[var(--foreground)] leading-snug block" dir="rtl">
+                        {selectedWord.text_uthmani || selectedWord.text}
+                      </span>
+                      {selectedWord.transliteration?.text && (
+                        <span className="text-[11px] font-medium text-[var(--primary)] block" dir="ltr">
+                          {selectedWord.transliteration.text}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {(selectedWord.translation_urdu?.text || selectedWord.translation?.text) && (
+                    <div className="grid grid-cols-1 gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                      {selectedWord.translation_urdu?.text && (
+                        <div className="flex items-center justify-between gap-2 text-right" dir="rtl">
+                          <span className="text-[10px] font-semibold text-[var(--muted-foreground)] shrink-0">اردو:</span>
+                          <span className="font-urdu text-sm text-[var(--urdu-color)] font-medium">
+                            {selectedWord.translation_urdu.text}
+                          </span>
+                        </div>
+                      )}
+                      {selectedWord.translation?.text && (
+                        <div className="flex items-center justify-between gap-2 text-left" dir="ltr">
+                          <span className="text-[10px] font-semibold text-[var(--muted-foreground)] shrink-0">English:</span>
+                          <span className="text-xs text-[var(--translation-color)] font-medium">
+                            {selectedWord.translation.text}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Root summary card */}
               {effectiveRoot && (
                 <div className="p-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-between shadow-xs">
@@ -526,9 +586,13 @@ export function DesktopRightInspector() {
                 </div>
               ) : !morphology || morphology.segments.length === 0 ? (
                 <div className="p-4 text-center text-xs text-[var(--muted-foreground)] bg-[var(--surface-card)] rounded-xl font-medium">
-                  {isUrdu
-                    ? "کسی بھی قرآنی لفظ پر کلک کریں تاکہ اس کے گرامر کے حصے سامنے آئیں۔"
-                    : "Click any word in the Quran text to inspect its grammatical segments."}
+                  {selectedWord
+                    ? isUrdu
+                      ? "اس لفظ کی صرفی و نحوی تفصیل فی الحال دستیاب نہیں ہے۔"
+                      : "Morphological breakdown is unavailable for this word."
+                    : isUrdu
+                      ? "کسی بھی قرآنی لفظ پر کلک کریں تاکہ اس کے گرامر کے حصے سامنے آئیں۔"
+                      : "Click any word in the Quran text to inspect its grammatical segments."}
                 </div>
               ) : (
                 morphology.segments.map((seg, idx) => {

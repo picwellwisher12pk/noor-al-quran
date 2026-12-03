@@ -74,7 +74,16 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
   const { prefs } = useReadingPreferences();
   const { isUrdu } = useLanguage();
   const { setActiveChapterId, setActiveAyahNumber, activeAyahNumber, readingMode, selectedAyahKey } = useDesktopWorkspace();
-  const { currentVerseKey, currentChapterId, isPlaying, updateVersesQueue, isPlayingBismillah } = useAudio();
+  const {
+    currentVerseKey,
+    currentChapterId,
+    isPlaying,
+    isPlayingTranslation,
+    isTranslationLoading,
+    updateVersesQueue,
+    isPlayingBismillah,
+  } = useAudio();
+  const isActivePlayback = isPlaying || isPlayingTranslation;
 
   // Sync loaded verses with audio queue
   useEffect(() => {
@@ -303,14 +312,17 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     };
   }, []);
 
-  // Reset scroll detachment when playback stops or chapter switches
+  // Reset scroll detachment when playback stops (debounced slightly to bridge Arabic -> translation transition) or chapter switches
   useEffect(() => {
-    if (!isPlaying) {
-      setIsDetachedFromRecitation(false);
-      setIsRecitingVerseOffscreen(false);
-      userManuallyScrolledRef.current = false;
+    if (!isActivePlayback && !isTranslationLoading) {
+      const timer = setTimeout(() => {
+        setIsDetachedFromRecitation(false);
+        setIsRecitingVerseOffscreen(false);
+        userManuallyScrolledRef.current = false;
+      }, 250);
+      return () => clearTimeout(timer);
     }
-  }, [isPlaying]);
+  }, [isActivePlayback, isTranslationLoading]);
 
   useEffect(() => {
     setIsDetachedFromRecitation(false);
@@ -327,10 +339,15 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
       if (!isProgrammaticScrollRef.current) {
         hasUserScrolledRef.current = true;
 
-        // If user manually scrolls during active recitation, check if reciting ayah left viewport
-        if (userManuallyScrolledRef.current && isPlaying && currentChapterId === chapter.id && currentVerseKey) {
+        // If user manually scrolls during active recitation/translation, check if active section left viewport
+        if (userManuallyScrolledRef.current && isActivePlayback && currentChapterId === chapter.id && currentVerseKey) {
           const playingNum = Number(currentVerseKey.split(":")[1]);
-          const recitingEl = document.getElementById(`ayah-${playingNum}`);
+          const targetId = isPlayingTranslation ? `ayah-${playingNum}-translation` : `ayah-${playingNum}-arabic`;
+          const sectionEl = document.getElementById(targetId);
+          const recitingEl =
+            sectionEl && sectionEl.getBoundingClientRect().height > 0
+              ? sectionEl
+              : document.getElementById(`ayah-${playingNum}`);
           if (recitingEl) {
             const rect = recitingEl.getBoundingClientRect();
             const contRect = container.getBoundingClientRect();
@@ -360,7 +377,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
 
     container.addEventListener("scroll", handleScroll, { passive: true });
     return () => container.removeEventListener("scroll", handleScroll);
-  }, [loadMoreVerses, isPlaying, currentChapterId, chapter.id, currentVerseKey]);
+  }, [loadMoreVerses, isActivePlayback, isPlayingTranslation, currentChapterId, chapter.id, currentVerseKey]);
 
   // Infinite Scroll IntersectionObserver on sentinel: loads next batch thousands of pixels in advance
   useEffect(() => {
@@ -456,9 +473,9 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     };
   }, [verses, setActiveAyahNumber, loadMoreVerses]);
 
-  // Proactively auto-fetch more verses and expand queue while audio recitation is happening
+  // Proactively auto-fetch more verses and expand queue while audio recitation/translation is happening
   useEffect(() => {
-    if (!isPlaying || currentChapterId !== chapter.id || !currentVerseKey) return;
+    if (!isActivePlayback || currentChapterId !== chapter.id || !currentVerseKey) return;
     const parts = currentVerseKey.split(":");
     const ayahNum = Number(parts[1]) || 1;
 
@@ -488,32 +505,80 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     currentChapterId,
     chapter.id,
     verses.length,
-    isPlaying,
+    isActivePlayback,
     loadMoreVerses,
     loadPagesUpTo,
   ]);
 
-  // Smoothly center the reciting verse back into view and re-attach auto-scroll
+  // Resolve the currently active verse section (Arabic during recitation, Translation during translation audio)
+  const getActivePlaybackTarget = useCallback((ayahNum: number, focusTranslation: boolean) => {
+    const sectionId = focusTranslation
+      ? `ayah-${ayahNum}-translation`
+      : `ayah-${ayahNum}-arabic`;
+    const sectionEl = document.getElementById(sectionId);
+    if (sectionEl && sectionEl.getBoundingClientRect().height > 0) {
+      return sectionEl;
+    }
+    return document.getElementById(`ayah-${ayahNum}`);
+  }, []);
+
+  // Scroll target section into the comfortable reading zone; for oversized sections, align start near top
+  const scrollTargetIntoReadingZone = useCallback(
+    (targetEl: HTMLElement, container: HTMLElement, forceScroll = false) => {
+      const rect = targetEl.getBoundingClientRect();
+      const contRect = container.getBoundingClientRect();
+      const topMargin = 50;
+      const bottomMargin = 120;
+      const availableHeight = contRect.height - topMargin - bottomMargin;
+      const isOversized = rect.height > availableHeight;
+
+      if (isOversized) {
+        const isStartVisible =
+          rect.top >= contRect.top + 20 && rect.top <= contRect.top + 120;
+        if (forceScroll || !isStartVisible) {
+          isProgrammaticScrollRef.current = true;
+          const targetTop = container.scrollTop + (rect.top - contRect.top) - 56;
+          container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+          setTimeout(() => {
+            isProgrammaticScrollRef.current = false;
+          }, 700);
+        }
+        return;
+      }
+
+      const isComfortablyVisible =
+        rect.top >= contRect.top + topMargin &&
+        rect.bottom <= contRect.bottom - bottomMargin;
+
+      if (forceScroll || !isComfortablyVisible) {
+        isProgrammaticScrollRef.current = true;
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => {
+          isProgrammaticScrollRef.current = false;
+        }, 700);
+      }
+    },
+    []
+  );
+
+  // Smoothly focus the active playback section (Arabic or translation) back into view and re-attach auto-scroll
   const handleRecenterRecitation = useCallback(() => {
     if (!currentVerseKey) return;
     const parts = currentVerseKey.split(":");
     const ayahNum = Number(parts[1]) || 1;
-    const el = document.getElementById(`ayah-${ayahNum}`);
-    if (el) {
-      isProgrammaticScrollRef.current = true;
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    const el = getActivePlaybackTarget(ayahNum, isPlayingTranslation);
+    const container = scrollContainerRef.current;
+    if (el && container) {
+      scrollTargetIntoReadingZone(el, container, true);
       setIsDetachedFromRecitation(false);
       setIsRecitingVerseOffscreen(false);
       userManuallyScrolledRef.current = false;
-      setTimeout(() => {
-        isProgrammaticScrollRef.current = false;
-      }, 700);
     }
-  }, [currentVerseKey]);
+  }, [currentVerseKey, isPlayingTranslation, getActivePlaybackTarget, scrollTargetIntoReadingZone]);
 
-  // Gentle scroll centering: keeps reciting verse in view without fighting manual navigation
+  // Dynamic viewport focus: focuses Arabic during recitation and translation when translation audio plays
   useEffect(() => {
-    if (!isPlaying || currentChapterId !== chapter.id || !currentVerseKey) {
+    if (!isActivePlayback || currentChapterId !== chapter.id || !currentVerseKey) {
       setIsRecitingVerseOffscreen(false);
       return;
     }
@@ -528,7 +593,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
 
     // If user has intentionally scrolled away to browse, do not pull viewport back
     if (isDetachedFromRecitation) {
-      const el = document.getElementById(`ayah-${ayahNum}`);
+      const el = getActivePlaybackTarget(ayahNum, isPlayingTranslation);
       if (el && scrollContainerRef.current) {
         const rect = el.getBoundingClientRect();
         const contRect = scrollContainerRef.current.getBoundingClientRect();
@@ -539,26 +604,11 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
 
     if (!prefs.autoScroll) return;
 
-    // Soft threshold centering: only gently scroll if verse is moving out of comfortable reading zone
     const timer = setTimeout(() => {
-      const el = document.getElementById(`ayah-${ayahNum}`);
+      const el = getActivePlaybackTarget(ayahNum, isPlayingTranslation);
       const container = scrollContainerRef.current;
       if (el && container) {
-        const rect = el.getBoundingClientRect();
-        const contRect = container.getBoundingClientRect();
-
-        // Comfortable reading zone (50px below header, 120px above bottom controls)
-        const isComfortablyVisible =
-          rect.top >= contRect.top + 50 &&
-          rect.bottom <= contRect.bottom - 120;
-
-        if (!isComfortablyVisible) {
-          isProgrammaticScrollRef.current = true;
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          setTimeout(() => {
-            isProgrammaticScrollRef.current = false;
-          }, 600);
-        }
+        scrollTargetIntoReadingZone(el, container, false);
         setIsRecitingVerseOffscreen(false);
       }
     }, 120);
@@ -568,26 +618,29 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     currentVerseKey,
     currentChapterId,
     chapter.id,
-    isPlaying,
+    isActivePlayback,
+    isPlayingTranslation,
     isPlayingBismillah,
     prefs.autoScroll,
     isDetachedFromRecitation,
     verses.length,
+    getActivePlaybackTarget,
+    scrollTargetIntoReadingZone,
   ]);
 
-  // Keep activeAyahNumber synchronized whenever audio recitation advances to a new verse
+  // Keep activeAyahNumber synchronized whenever audio recitation/translation advances to a new verse
   useEffect(() => {
-    if (!isPlaying || currentChapterId !== chapter.id || !currentVerseKey) return;
+    if (!isActivePlayback || currentChapterId !== chapter.id || !currentVerseKey) return;
     const parts = currentVerseKey.split(":");
     const ayahNum = Number(parts[1]);
     if (!isNaN(ayahNum) && ayahNum > 0) {
       setActiveAyahNumber(ayahNum);
     }
-  }, [isPlaying, currentChapterId, chapter.id, currentVerseKey, setActiveAyahNumber]);
+  }, [isActivePlayback, currentChapterId, chapter.id, currentVerseKey, setActiveAyahNumber]);
 
-  // Compute effective active ayah taking into account live audio recitation and selected card
+  // Compute effective active ayah taking into account live audio recitation/translation and selected card
   const effectiveActiveAyah = useMemo(() => {
-    if (isPlaying && currentChapterId === chapter.id && currentVerseKey) {
+    if (isActivePlayback && currentChapterId === chapter.id && currentVerseKey) {
       const playingNum = Number(currentVerseKey.split(":")[1]);
       if (!isNaN(playingNum) && playingNum > 0) return playingNum;
     }
@@ -596,7 +649,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
       if (!isNaN(selectedNum) && selectedNum > 0) return selectedNum;
     }
     return activeAyahNumber || 1;
-  }, [isPlaying, currentChapterId, chapter.id, currentVerseKey, selectedAyahKey, activeAyahNumber]);
+  }, [isActivePlayback, currentChapterId, chapter.id, currentVerseKey, selectedAyahKey, activeAyahNumber]);
 
   // Explicitly opens dedicated Tafseer modal WITHOUT touching the right inspector pane!
   const handleOpenTafsir = (verseKey: string, arabicText: string) => {
@@ -847,8 +900,8 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
         )}
       </div>
 
-      {/* Floating Gentle Re-center Pill when user scrolled away during recitation */}
-      {isPlaying && isDetachedFromRecitation && currentVerseKey && isRecitingVerseOffscreen && (
+      {/* Floating Gentle Re-center Pill when user scrolled away during recitation or translation */}
+      {isActivePlayback && isDetachedFromRecitation && currentVerseKey && isRecitingVerseOffscreen && (
         <div className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-bottom-3 duration-200">
           <button
             type="button"
@@ -863,9 +916,13 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
             </span>
 
             <span>
-              {isUrdu
-                ? `آیت ${currentVerseKey.split(":")[1]} تلاوت ہو رہی ہے • فوکس کریں`
-                : `Reciting Ayah ${currentVerseKey.split(":")[1]} • Tap to center`}
+              {isPlayingTranslation
+                ? isUrdu
+                  ? `آیت ${currentVerseKey.split(":")[1]} کا ترجمہ چل رہا ہے • فوکس کریں`
+                  : `Playing Ayah ${currentVerseKey.split(":")[1]} translation • Tap to center`
+                : isUrdu
+                  ? `آیت ${currentVerseKey.split(":")[1]} تلاوت ہو رہی ہے • فوکس کریں`
+                  : `Reciting Ayah ${currentVerseKey.split(":")[1]} • Tap to center`}
             </span>
 
             <Compass className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 group-hover:rotate-45 transition-transform" />

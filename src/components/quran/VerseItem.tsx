@@ -164,7 +164,7 @@ export function VerseItem({
   );
 
   const isLearnMode = (prefs.quranStudyMode || "read") === "learn";
-  const showWbwInVerse = (isLearnMode || prefs.showWordByWord !== false) && Boolean(verse.words && verse.words.length > 0);
+  const showWbwInVerse = isLearnMode && prefs.showWordByWord !== false && Boolean(verse.words && verse.words.length > 0);
   const showUrduInVerse = isLearnMode
     ? prefs.showUrduTranslation && Boolean(urduTranslation)
     : isUrdu
@@ -648,7 +648,7 @@ export function VerseItem({
       </div>
 
       {/* Arabic Script Display */}
-      <div className="py-1 text-right" dir="rtl">
+      <div id={`ayah-${verse.verse_number}-arabic`} className="py-1 text-right" dir="rtl">
         {showWbwInVerse && verse.words ? (
           <WordByWord
             words={verse.words}
@@ -862,8 +862,10 @@ export function VerseItem({
         </div>
       )}
 
-      {/* Urdu Translation */}
-      {showUrduInVerse && urduTranslation && (
+      {/* Translation & Translation Audio Section */}
+      <div id={`ayah-${verse.verse_number}-translation`}>
+        {/* Urdu Translation */}
+        {showUrduInVerse && urduTranslation && (
         <div
           className={`${
             isCompact ? "mt-1.5 pt-1.5" : "mt-2 pt-2"
@@ -1008,6 +1010,7 @@ export function VerseItem({
           )}
         </div>
       )}
+      </div>
 
       {/* Note Editor Modal */}
       <NoteEditorModal

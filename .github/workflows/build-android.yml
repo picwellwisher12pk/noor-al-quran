@@ -205,9 +205,10 @@ jobs:
             KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
           else
             echo "[CI] Generating ad-hoc signing key (persistent secret not set)..."
-            KS_PASS="noor1234"
+            EPHEMERAL_PASS=$(openssl rand -hex 16)
+            KS_PASS="$EPHEMERAL_PASS"
             KS_ALIAS="noor-release"
-            KEY_PASS="noor1234"
+            KEY_PASS="$EPHEMERAL_PASS"
             keytool -genkeypair -v \
               -keystore release.jks \
               -alias "$KS_ALIAS" \

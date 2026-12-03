@@ -266,11 +266,16 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
   };
 
   const openWordInInspector = (word: Word, ayahArabic?: string) => {
+    const derivedVerseKey =
+      word.verse_key ||
+      (word.location ? word.location.split(":").slice(0, 2).join(":") : undefined);
     setSelectedWord(word);
-    setSelectedAyahKey(word.verse_key);
+    if (derivedVerseKey) {
+      setSelectedAyahKey(derivedVerseKey);
+    }
     if (ayahArabic) {
       setSelectedAyahArabic(ayahArabic);
-    } else if (!selectedAyahArabic || selectedAyahKey !== word.verse_key) {
+    } else if (!selectedAyahArabic || (derivedVerseKey && selectedAyahKey !== derivedVerseKey)) {
       setSelectedAyahArabic(word.text_uthmani || word.text);
     }
     setActiveInspectorTab("morphology");
