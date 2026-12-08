@@ -16,13 +16,14 @@ import { WordByWord } from "./WordByWord";
 import { WaqfInteractiveText } from "./WaqfInteractiveText";
 import NoteEditorModal from "@/components/modals/NoteEditorModal";
 import { SajdahGuideModal } from "@/components/modals/SajdahGuideModal";
+import { ShareVerseModal } from "@/components/modals/ShareVerseModal";
+import { PlaybackSpeedDropup } from "@/components/audio/PlaybackSpeedDropup";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import {
   Play,
   Pause,
   Bookmark as BookmarkIcon,
   BookOpen,
-  Copy,
   Check,
   Share2,
   CheckCircle2,
@@ -69,6 +70,8 @@ export function VerseItem({
     stopAudio,
     stopTranslationAudio,
     currentReciter,
+    playbackRate,
+    setPlaybackRate,
   } = useAudio();
   const { isBookmarked, addBookmark, removeBookmark, lastRead, setLastReadPosition } = useBookmarks();
   const { prefs } = useReadingPreferences();
@@ -86,11 +89,11 @@ export function VerseItem({
   const { isUrdu } = useLanguage();
   const isMobile = useIsMobile();
 
-  const [copied, setCopied] = useState(false);
   const [pinnedSaved, setPinnedSaved] = useState(false);
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [isSajdahModalOpen, setIsSajdahModalOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const sajdahInfo = getSajdahInfo(verse.verse_key, verse.sajdah_number);
   const [isSajdahDone, setIsSajdahDone] = useState(false);
   const verseRef = useRef<HTMLDivElement>(null);
@@ -263,37 +266,8 @@ export function VerseItem({
     }
   };
 
-  const handleCopy = () => {
-    const textToCopy = [
-      activeArabicText,
-      urduTranslation ? `Urdu: ${urduTranslation.text.replace(/<[^>]+>/g, "")}` : "",
-      englishTranslation ? `English: ${englishTranslation.text.replace(/<[^>]+>/g, "")}` : "",
-      `[Surah ${chapterName} ${verse.verse_key}]`,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-
-    navigator.clipboard.writeText(textToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleShare = async () => {
-    const shareData = {
-      title: `Surah ${chapterName} - Ayah ${verse.verse_key}`,
-      text: `${activeArabicText}\n\n${englishTranslation?.text || ""}\n[Surah ${chapterName} ${verse.verse_key}]`,
-      url: typeof window !== "undefined" ? window.location.href : "",
-    };
-
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch (err) {
-        // User cancelled share
-      }
-    } else {
-      handleCopy();
-    }
+  const handleShare = () => {
+    setIsShareModalOpen(true);
   };
 
   const activeArabicFontSize = isCompact
@@ -355,10 +329,10 @@ export function VerseItem({
       id={`ayah-${verse.verse_number}`}
       data-ayah-number={verse.verse_number}
       onClick={handleVerseClick}
-      className={`relative transition-all duration-200 border cursor-pointer ${
+      className={`relative overflow-hidden transition-all duration-200 border cursor-pointer ${
         isCompact
-          ? "rounded-xl p-2.5 sm:p-3"
-          : "rounded-2xl p-4 sm:p-5 shadow-sm"
+          ? "rounded-xl"
+          : "rounded-2xl shadow-sm"
       } ${
         isCurrentPlaying
           ? "bg-[var(--primary)]/10 border-[var(--primary)] ring-2 ring-[var(--primary)]/50"
@@ -374,7 +348,7 @@ export function VerseItem({
       {/* Header Bar */}
       <div
         className={`flex items-center justify-between gap-1.5 flex-wrap border-b border-[var(--border-subtle)] ${
-          isCompact ? "pb-1 mb-1.5" : "pb-2 mb-2.5"
+          isCompact ? "px-3 py-1.5" : "px-4 sm:px-5 py-2"
         }`}
       >
         {/* Verse Badge */}
@@ -582,16 +556,6 @@ export function VerseItem({
             <BookOpen className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
           </button>
 
-          {/* Copy */}
-          <button
-            type="button"
-            onClick={handleCopy}
-            title={copied ? "Copied to clipboard!" : "Copy verse"}
-            className="p-2 sm:p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
-          >
-            {copied ? <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[var(--primary)]" /> : <Copy className="h-4 w-4 sm:h-3.5 sm:w-3.5" />}
-          </button>
-
           {/* Share */}
           <button
             type="button"
@@ -648,7 +612,11 @@ export function VerseItem({
       </div>
 
       {/* Arabic Script Display */}
-      <div id={`ayah-${verse.verse_number}-arabic`} className="py-1 text-right" dir="rtl">
+      <div
+        id={`ayah-${verse.verse_number}-arabic`}
+        className={`text-right ${isCompact ? "px-3 pt-2 pb-1.5" : "px-4 sm:px-5 pt-2.5 pb-1.5"}`}
+        dir="rtl"
+      >
         {showWbwInVerse && verse.words ? (
           <WordByWord
             words={verse.words}
@@ -672,7 +640,7 @@ export function VerseItem({
       {isCurrentPlaying && (duration > 0 || isPlaying || currentTime > 0 || isVerseLoading) && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mt-2 mb-1.5 pt-1.5 pb-1.5 border border-[var(--primary)]/25 flex flex-col gap-1.5 px-2.5 sm:px-3 rounded-xl bg-[var(--primary)]/5 transition-all duration-200 select-none shadow-2xs"
+          className="w-full py-1.5 border-y border-[var(--primary)]/20 flex flex-col gap-1.5 px-2.5 sm:px-3 bg-[var(--primary)]/5 transition-all duration-200 select-none"
         >
           {isVerseLoading && duration === 0 ? (
             <div className="flex items-center justify-between text-[11px] text-[var(--primary)] font-medium py-0.5 animate-pulse">
@@ -759,6 +727,13 @@ export function VerseItem({
                 <span className="text-[var(--muted-foreground)]">{formatAudioTime(duration)}</span>
               </div>
 
+              {/* Condensed Speed Dropup */}
+              <PlaybackSpeedDropup
+                playbackRate={playbackRate}
+                onChangeRate={setPlaybackRate}
+                accent="primary"
+              />
+
               {/* Stop Arabic Button */}
               <button
                 type="button"
@@ -781,7 +756,7 @@ export function VerseItem({
       {sajdahInfo && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`mt-2 mb-1.5 p-2.5 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs transition-colors shadow-2xs ${
+          className={`mx-4 sm:mx-5 my-1.5 p-2.5 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs transition-colors shadow-2xs ${
             isSajdahDone
               ? "bg-emerald-500/5 dark:bg-emerald-950/20 border-emerald-500/25"
               : "bg-amber-500/10 dark:bg-amber-950/25 border-amber-500/30"
@@ -868,8 +843,8 @@ export function VerseItem({
         {showUrduInVerse && urduTranslation && (
         <div
           className={`${
-            isCompact ? "mt-1.5 pt-1.5" : "mt-2 pt-2"
-          } border-t border-[var(--border-subtle)] text-right`}
+            isCompact ? "px-3 pt-1" : "px-4 sm:px-5 pt-1.5"
+          } ${showEnglishInVerse && englishTranslation ? "pb-1" : "pb-2.5"} text-right`}
           dir="rtl"
         >
           <p
@@ -884,8 +859,8 @@ export function VerseItem({
       {showEnglishInVerse && englishTranslation && (
         <div
           className={`${
-            isCompact ? "mt-1 pt-1" : "mt-1.5 pt-1.5"
-          } border-t border-[var(--border-subtle)]/50 text-left`}
+            isCompact ? "px-3 pt-1 pb-2" : "px-4 sm:px-5 pt-1 pb-2.5"
+          } text-left`}
           dir="ltr"
         >
           <p
@@ -904,7 +879,7 @@ export function VerseItem({
           isTranslationLoading) && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mt-2.5 pt-1.5 pb-1.5 border border-teal-500/25 flex flex-col gap-1.5 px-2.5 sm:px-3 rounded-xl bg-teal-500/5 dark:bg-teal-950/25 transition-all duration-200 select-none shadow-2xs"
+          className="w-full py-1.5 border-t border-teal-500/25 flex flex-col gap-1.5 px-2.5 sm:px-3 bg-teal-500/5 dark:bg-teal-950/25 transition-all duration-200 select-none"
         >
           {isTranslationLoading && translationDuration === 0 ? (
             <div className="flex items-center justify-between text-[11px] text-teal-700 dark:text-teal-300 font-medium py-0.5 animate-pulse">
@@ -993,6 +968,13 @@ export function VerseItem({
                 </span>
               </div>
 
+              {/* Condensed Speed Dropup */}
+              <PlaybackSpeedDropup
+                playbackRate={playbackRate}
+                onChangeRate={setPlaybackRate}
+                accent="teal"
+              />
+
               {/* Stop Translation Button */}
               <button
                 type="button"
@@ -1036,6 +1018,15 @@ export function VerseItem({
           arabicText={activeArabicText}
         />
       )}
+
+      {/* Share Verse Modal (Text & Multi-Size Image) */}
+      <ShareVerseModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        verse={verse}
+        chapterName={chapterName}
+        chapterArabic={chapterArabic}
+      />
     </div>
   );
 }

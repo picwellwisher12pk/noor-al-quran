@@ -8,6 +8,7 @@ import { useNotes } from "@/context/NotesContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { getSajdahInfo } from "@/utils/quranMeta";
 import { SajdahGuideModal } from "@/components/modals/SajdahGuideModal";
+import { ShareVerseModal } from "@/components/modals/ShareVerseModal";
 import { Verse } from "@/types/quran";
 import {
   Play,
@@ -17,7 +18,6 @@ import {
   Flag,
   StickyNote,
   Share2,
-  Copy,
   Check,
   X,
   Loader2,
@@ -66,9 +66,9 @@ export function MobileAyahActionDock({
   const { getNotesForVerse } = useNotes();
   const { isUrdu } = useLanguage();
 
-  const [copied, setCopied] = useState(false);
   const [pinnedSaved, setPinnedSaved] = useState(false);
   const [isSajdahOpen, setIsSajdahOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   // Active key is selectedAyahKey, or falling back to current playing verse key if audio is active
   const activeKey = selectedAyahKey || (isPlaying ? currentVerseKey : null);
@@ -126,34 +126,10 @@ export function MobileAyahActionDock({
     setTimeout(() => setPinnedSaved(false), 2000);
   };
 
-  const handleCopy = (e: React.MouseEvent) => {
+  const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!currentVerse) return;
-    const translationText = currentVerse.translations?.[0]?.text?.replace(/<[^>]+>/g, "") || "";
-    const copyContent = `${arabicText}\n\n${translationText}\n[Surah ${chapterName} ${activeKey}]`;
-    navigator.clipboard.writeText(copyContent);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleShare = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!currentVerse) return;
-    const translationText = currentVerse.translations?.[0]?.text?.replace(/<[^>]+>/g, "") || "";
-    const shareData = {
-      title: `Surah ${chapterName} - Ayah ${activeKey}`,
-      text: `${arabicText}\n\n${translationText}\n[Surah ${chapterName} ${activeKey}]`,
-      url: typeof window !== "undefined" ? window.location.href : "",
-    };
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch {
-        // User cancelled share
-      }
-    } else {
-      handleCopy(e);
-    }
+    setIsShareOpen(true);
   };
 
   const handleOpenTafsirClick = (e: React.MouseEvent) => {
@@ -305,7 +281,7 @@ export function MobileAyahActionDock({
             )}
           </button>
 
-          {/* Copy / Share */}
+          {/* Share */}
           <button
             type="button"
             onClick={handleShare}
@@ -313,11 +289,7 @@ export function MobileAyahActionDock({
             className="p-2 rounded-xl text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
             title="Share"
           >
-            {copied ? (
-              <Check className="h-4 w-4 text-emerald-500" />
-            ) : (
-              <Share2 className="h-4 w-4" />
-            )}
+            <Share2 className="h-4 w-4" />
           </button>
         </div>
 
@@ -341,6 +313,15 @@ export function MobileAyahActionDock({
           arabicText={arabicText}
         />
       )}
+
+      {/* Share Verse Modal (Text & Multi-Size Image) */}
+      <ShareVerseModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        verse={currentVerse || null}
+        chapterName={chapterName}
+        chapterArabic={chapterArabic}
+      />
     </div>
   );
 }

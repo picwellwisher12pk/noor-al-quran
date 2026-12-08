@@ -522,22 +522,20 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     return document.getElementById(`ayah-${ayahNum}`);
   }, []);
 
-  // Scroll target section into the comfortable reading zone; for oversized sections, align start near top
+  // Scroll target section to the vertical center of the viewport; for oversized sections, align start near top
   const scrollTargetIntoReadingZone = useCallback(
     (targetEl: HTMLElement, container: HTMLElement, forceScroll = false) => {
       const rect = targetEl.getBoundingClientRect();
       const contRect = container.getBoundingClientRect();
-      const topMargin = 50;
-      const bottomMargin = 120;
-      const availableHeight = contRect.height - topMargin - bottomMargin;
+      const availableHeight = contRect.height - 80;
       const isOversized = rect.height > availableHeight;
 
       if (isOversized) {
         const isStartVisible =
-          rect.top >= contRect.top + 20 && rect.top <= contRect.top + 120;
+          rect.top >= contRect.top + 20 && rect.top <= contRect.top + 100;
         if (forceScroll || !isStartVisible) {
           isProgrammaticScrollRef.current = true;
-          const targetTop = container.scrollTop + (rect.top - contRect.top) - 56;
+          const targetTop = container.scrollTop + (rect.top - contRect.top) - 48;
           container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
           setTimeout(() => {
             isProgrammaticScrollRef.current = false;
@@ -546,11 +544,11 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
         return;
       }
 
-      const isComfortablyVisible =
-        rect.top >= contRect.top + topMargin &&
-        rect.bottom <= contRect.bottom - bottomMargin;
+      const targetCenter = rect.top + rect.height / 2;
+      const containerCenter = contRect.top + contRect.height / 2;
+      const isCentered = Math.abs(targetCenter - containerCenter) <= 24;
 
-      if (forceScroll || !isComfortablyVisible) {
+      if (forceScroll || !isCentered) {
         isProgrammaticScrollRef.current = true;
         targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
         setTimeout(() => {
