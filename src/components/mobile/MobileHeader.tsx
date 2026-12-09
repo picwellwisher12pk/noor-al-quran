@@ -41,7 +41,7 @@ export function MobileHeader() {
     : null;
 
   return (
-    <header className="md:hidden w-full flex-none bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none shadow-xs pt-[var(--safe-top,0px)]">
+    <header className="md:hidden w-full flex-none bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none touch-manipulation shadow-xs pt-[var(--safe-top,0px)]">
       <div className="h-13 px-3.5 flex items-center justify-between gap-2">
         {/* Left: Brand or Current Surah */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -131,12 +131,12 @@ export function MobileHeader() {
             <Search className="h-4 w-4" />
           </button>
 
-          {/* Home & Downloads */}
+          {/* Downloads */}
           <Link
-            href="/"
-            aria-label="Home & Downloads"
+            href="/downloads"
+            aria-label="Downloads"
             className="p-2 rounded-xl text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
-            title="Home & Downloads"
+            title="Downloads"
           >
             <Download className="h-4 w-4" />
           </Link>

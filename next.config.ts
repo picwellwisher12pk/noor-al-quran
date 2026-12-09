@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  devIndicators: false,
+  allowedDevOrigins: ["127.0.0.1", "localhost", "tauri.localhost"],
   turbopack: {
     rules: {
       "*.css": {

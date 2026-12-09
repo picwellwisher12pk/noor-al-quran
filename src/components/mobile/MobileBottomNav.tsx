@@ -33,10 +33,10 @@ export function MobileBottomNav() {
     ? `/surah/${lastRead.chapterId}?ayah=${lastRead.verseNumber}`
     : activeChapterId
     ? `/surah/${activeChapterId}`
-    : "/app";
+    : "/surah/1";
 
   return (
-    <nav className="md:hidden w-full flex-none bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none pb-[var(--safe-bottom,0px)] shadow-lg">
+    <nav className="md:hidden w-full flex-none bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none touch-manipulation pb-[var(--safe-bottom,0px)] shadow-lg">
       <div className="h-14 flex items-center justify-around px-1 w-full">
         {/* 1. Read / Surah Reader */}
         <Link
