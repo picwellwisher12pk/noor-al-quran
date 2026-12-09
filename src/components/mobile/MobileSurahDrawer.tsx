@@ -83,7 +83,7 @@ export function MobileSurahDrawer() {
       />
 
       {/* Drawer Surface */}
-      <div className="relative w-full max-h-[85vh] h-[85vh] bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl flex flex-col overflow-hidden z-10 transition-transform pb-[env(safe-area-inset-bottom,0px)]">
+      <div className="relative w-full max-h-[85dvh] h-[85dvh] bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl flex flex-col overflow-hidden z-10 transition-transform pb-[var(--safe-bottom,0px)]">
         {/* Drag handle / top bar */}
         <div className="pt-3 pb-1 flex items-center justify-center">
           <div className="h-1.5 w-12 rounded-full bg-[var(--border-subtle)]" />

@@ -14,7 +14,11 @@ export function useMediaQuery(query: string): boolean {
       if (typeof window === "undefined") return () => {};
       const mediaQueryList = window.matchMedia(query);
       mediaQueryList.addEventListener("change", callback);
-      return () => mediaQueryList.removeEventListener("change", callback);
+      window.addEventListener("resize", callback);
+      return () => {
+        mediaQueryList.removeEventListener("change", callback);
+        window.removeEventListener("resize", callback);
+      };
     },
     () => (typeof window !== "undefined" ? window.matchMedia(query).matches : false),
     () => false // server snapshot

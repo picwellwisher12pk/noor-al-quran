@@ -1,7 +1,153 @@
 use serde::Serialize;
-use std::io::Write;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
+
+#[derive(Clone, Serialize)]
+struct OAuthLoopbackInfo {
+  port: u16,
+  redirect_uri: String,
+}
+
+fn bind_oauth_listener() -> Result<TcpListener, String> {
+  for port in [42813u16, 42814, 42815, 0] {
+    if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
+      return Ok(listener);
+    }
+  }
+  Err("Failed to bind local OAuth loopback listener on 127.0.0.1".to_string())
+}
+
+fn send_http_response(stream: &mut std::net::TcpStream, status: &str, content_type: &str, body: &str) {
+  let header = format!(
+    "HTTP/1.1 {status}\r\nContent-Type: {content_type}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+    body.len()
+  );
+  let _ = stream.write_all(header.as_bytes());
+  let _ = stream.write_all(body.as_bytes());
+  let _ = stream.flush();
+}
+
+const OAUTH_CALLBACK_HTML: &str = r#"<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Noor Al-Quran — Google Sign-In</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #faf9f6; color: #1b2420;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0c120e; color: #f3f1ea; }
+      .card { background: #141e17; border-color: #26362b; }
+    }
+    .card {
+      max-width: 380px; margin: 20px; padding: 28px 24px; text-align: center;
+      border-radius: 20px; border: 1px solid #e5e0d5; background: #ffffff;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.08);
+    }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    p { font-size: 14px; opacity: 0.8; margin: 0 0 18px; line-height: 1.5; }
+    .btn {
+      display: inline-block; padding: 10px 18px; border-radius: 12px;
+      background: #1a4d2e; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">Completing Google Sign-In...</h1>
+    <p id="desc">Sending your sign-in session securely back to Noor Al-Quran.</p>
+    <a id="returnBtn" class="btn" href="nooralquran://oauth" style="display:none">Return to Noor Al-Quran</a>
+  </div>
+  <script>
+    (async function () {
+      var rawHash = window.location.hash ? window.location.hash.slice(1) : "";
+      var rawSearch = window.location.search ? window.location.search.slice(1) : "";
+      var params = {};
+      [rawSearch, rawHash].forEach(function (part) {
+        if (!part) return;
+        new URLSearchParams(part).forEach(function (v, k) { params[k] = v; });
+      });
+      try {
+        await fetch("/oauth/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(params)
+        });
+      } catch (e) {}
+      var hasError = !!params.error;
+      document.getElementById("title").textContent = hasError
+        ? "Sign-In Cancelled or Blocked"
+        : "Sign-In Complete";
+      document.getElementById("desc").textContent = hasError
+        ? (params.error_description || params.error || "Please return to Noor Al-Quran.")
+        : "You can now return to Noor Al-Quran. This tab can be closed.";
+      var deepLink = "nooralquran://oauth" + (window.location.hash || window.location.search || "");
+      var btn = document.getElementById("returnBtn");
+      btn.href = deepLink;
+      if (/Android/i.test(navigator.userAgent)) {
+        btn.style.display = "inline-block";
+        setTimeout(function () { window.location.href = deepLink; }, 120);
+      }
+    })();
+  </script>
+</body>
+</html>"#;
+
+/// Starts a temporary 1-shot loopback HTTP server on 127.0.0.1 for Google OAuth
+/// so system-browser sign-in works cleanly on both Desktop and Android Tauri.
+#[tauri::command]
+async fn start_oauth_loopback(app: tauri::AppHandle) -> Result<OAuthLoopbackInfo, String> {
+  let listener = bind_oauth_listener()?;
+  let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+  let redirect_uri = format!("http://127.0.0.1:{port}/oauth/callback");
+  let _ = listener.set_nonblocking(true);
+
+  std::thread::spawn(move || {
+    let deadline = Instant::now() + Duration::from_secs(180);
+    while Instant::now() < deadline {
+      match listener.accept() {
+        Ok((mut stream, _)) => {
+          let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+          let mut buf = [0u8; 8192];
+          let Ok(n) = stream.read(&mut buf) else { continue };
+          if n == 0 {
+            continue;
+          }
+          let req = String::from_utf8_lossy(&buf[..n]);
+          let first_line = req.lines().next().unwrap_or("");
+          if first_line.starts_with("POST /oauth/token") {
+            let body_str = req.split("\r\n\r\n").nth(1).unwrap_or("").trim();
+            if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(body_str) {
+              let _ = app.emit("oauth-callback", json_val);
+              send_http_response(&mut stream, "200 OK", "application/json", "{\"ok\":true}");
+              break;
+            } else {
+              send_http_response(&mut stream, "400 Bad Request", "application/json", "{\"ok\":false}");
+            }
+          } else if first_line.starts_with("GET /oauth/callback") {
+            send_http_response(&mut stream, "200 OK", "text/html", OAUTH_CALLBACK_HTML);
+          } else {
+            send_http_response(&mut stream, "404 Not Found", "text/plain", "Not Found");
+          }
+        }
+        Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+          std::thread::sleep(Duration::from_millis(50));
+        }
+        Err(_) => break,
+      }
+    }
+  });
+
+  Ok(OAuthLoopbackInfo { port, redirect_uri })
+}
 
 #[derive(Clone, Serialize)]
 struct UpdateDownloadProgress {
@@ -112,6 +258,127 @@ async fn download_and_install_package(
   Ok(path_str)
 }
 
+fn decode_base64_standard(input: &str) -> Result<Vec<u8>, String> {
+  let payload = input
+    .split_once(";base64,")
+    .map(|(_, b64)| b64)
+    .unwrap_or(input)
+    .trim();
+
+  let mut table = [255u8; 256];
+  for (i, &b) in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    .iter()
+    .enumerate()
+  {
+    table[b as usize] = i as u8;
+  }
+  // Also accept URL-safe base64 variants
+  table[b'-' as usize] = 62;
+  table[b'_' as usize] = 63;
+
+  let mut out = Vec::with_capacity((payload.len() * 3) / 4);
+  let mut buf: u32 = 0;
+  let mut bits: u8 = 0;
+
+  for byte in payload.bytes() {
+    if byte == b'=' || byte.is_ascii_whitespace() {
+      continue;
+    }
+    let val = table[byte as usize];
+    if val == 255 {
+      return Err("Invalid base64 image payload.".to_string());
+    }
+    buf = (buf << 6) | (val as u32);
+    bits += 6;
+    if bits >= 8 {
+      bits -= 8;
+      out.push(((buf >> bits) & 0xFF) as u8);
+    }
+  }
+
+  if out.is_empty() {
+    return Err("Decoded image payload is empty.".to_string());
+  }
+  Ok(out)
+}
+
+/// Saves a generated PNG verse card to Pictures/Noor-ul-Quran or Downloads/Noor-ul-Quran
+/// and optionally opens it in the OS image viewer / share handler.
+#[tauri::command]
+async fn save_shared_image(
+  app: tauri::AppHandle,
+  base64_png: String,
+  file_name: String,
+  open_after_save: bool,
+) -> Result<String, String> {
+  let bytes = decode_base64_standard(&base64_png)?;
+
+  let raw_name = std::path::Path::new(&file_name)
+    .file_name()
+    .and_then(|n| n.to_str())
+    .filter(|n| !n.is_empty())
+    .unwrap_or("noor-ul-quran-verse.png");
+
+  let safe_name = if raw_name.to_lowercase().ends_with(".png") {
+    raw_name.to_string()
+  } else {
+    format!("{raw_name}.png")
+  };
+
+  let mut candidate_dirs: Vec<std::path::PathBuf> = Vec::new();
+
+  #[cfg(target_os = "android")]
+  {
+    candidate_dirs.push(std::path::PathBuf::from("/storage/emulated/0/Pictures/Noor-ul-Quran"));
+    candidate_dirs.push(std::path::PathBuf::from("/storage/emulated/0/Download"));
+  }
+
+  if let Ok(dl) = app.path().download_dir() {
+    candidate_dirs.push(dl.join("Noor-ul-Quran"));
+    candidate_dirs.push(dl);
+  }
+  if let Ok(pic) = app.path().picture_dir() {
+    candidate_dirs.push(pic.join("Noor-ul-Quran"));
+    candidate_dirs.push(pic);
+  }
+  if let Ok(cache) = app.path().app_cache_dir() {
+    candidate_dirs.push(cache.join("shared_verses"));
+  }
+
+  let mut saved_path: Option<std::path::PathBuf> = None;
+  let mut last_err = String::new();
+
+  for dir in candidate_dirs {
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+      last_err = e.to_string();
+      continue;
+    }
+    let dest = dir.join(&safe_name);
+    match std::fs::File::create(&dest).and_then(|mut f| {
+      f.write_all(&bytes)?;
+      f.flush()
+    }) {
+      Ok(()) => {
+        saved_path = Some(dest);
+        break;
+      }
+      Err(e) => {
+        last_err = e.to_string();
+      }
+    }
+  }
+
+  let final_path = saved_path
+    .ok_or_else(|| format!("Could not write verse image to storage: {last_err}"))?;
+  let path_str = final_path.to_string_lossy().to_string();
+
+  if open_after_save {
+    let _ = app.opener().open_path(path_str.clone(), None::<&str>);
+  }
+
+  Ok(path_str)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   #[allow(unused_mut)]
@@ -137,7 +404,11 @@ pub fn run() {
         .level(log::LevelFilter::Info)
         .build(),
     )
-    .invoke_handler(tauri::generate_handler![download_and_install_package])
+    .invoke_handler(tauri::generate_handler![
+      download_and_install_package,
+      save_shared_image,
+      start_oauth_loopback
+    ])
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
 }

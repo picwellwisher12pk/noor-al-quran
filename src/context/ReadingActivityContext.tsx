@@ -62,16 +62,21 @@ export function ReadingActivityProvider({ children }: { children: React.ReactNod
   useEffect(() => {
     refreshSummary();
     setMounted(true);
+
+    window.addEventListener("naq:cloud-sync-applied", refreshSummary);
+    return () => window.removeEventListener("naq:cloud-sync-applied", refreshSummary);
   }, [refreshSummary]);
 
   const logVerseRead = useCallback((chapterId: number, verseNumber: number, minutesEstimate = 0.5) => {
     const updated = serviceLogVerseRead(chapterId, verseNumber, minutesEstimate);
     setSummary(updated);
+    window.dispatchEvent(new Event("naq:local-data-changed"));
   }, []);
 
   const logVocabularyStudy = useCallback((wordsCount = 1) => {
     const updated = logVocabularyStudyActivity(wordsCount);
     setSummary(updated);
+    window.dispatchEvent(new Event("naq:local-data-changed"));
   }, []);
 
   const logMinutesSpent = useCallback((minutes: number) => {

@@ -640,7 +640,7 @@ export function VerseItem({
       {isCurrentPlaying && (duration > 0 || isPlaying || currentTime > 0 || isVerseLoading) && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full py-1.5 border-y border-[var(--primary)]/20 flex flex-col gap-1.5 px-2.5 sm:px-3 bg-[var(--primary)]/5 transition-all duration-200 select-none"
+          className="hidden md:flex w-full py-1.5 border-y border-[var(--primary)]/20 flex-col gap-1.5 px-2.5 sm:px-3 bg-[var(--primary)]/5 transition-all duration-200 select-none"
         >
           {isVerseLoading && duration === 0 ? (
             <div className="flex items-center justify-between text-[11px] text-[var(--primary)] font-medium py-0.5 animate-pulse">
@@ -678,18 +678,13 @@ export function VerseItem({
                 )}
               </button>
 
-              {/* Language & Reciter Badge */}
-              <div className="flex items-center gap-1 shrink-0">
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--primary)]/15 text-[var(--primary)] font-sans">
-                  {isUrdu ? "عربی تلاوت" : "Arabic"}
-                </span>
-                <span
-                  className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[85px] sm:max-w-[130px] hidden sm:inline"
-                  title={currentReciter?.reciter_name}
-                >
-                  {currentReciter?.reciter_name?.split(" ")[0] || "Reciter"}
-                </span>
-              </div>
+              {/* Reciter Label */}
+              <span
+                className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[110px] sm:max-w-[150px] shrink-0"
+                title={currentReciter?.reciter_name}
+              >
+                {currentReciter?.reciter_name?.split(" ")[0] || "Reciter"}
+              </span>
 
               {/* Interactive Ultra-Thin Seekbar Track + Playhead Knob */}
               <div className="relative flex-1 flex items-center group py-1 min-w-[60px]">
@@ -733,20 +728,6 @@ export function VerseItem({
                 onChangeRate={setPlaybackRate}
                 accent="primary"
               />
-
-              {/* Stop Arabic Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  stopAudio();
-                }}
-                aria-label="Stop playback"
-                className="p-1 rounded text-[var(--muted-foreground)] hover:text-red-500 hover:bg-[var(--hover-bg)] transition-colors cursor-pointer shrink-0"
-                title="Stop playback"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
             </div>
           )}
         </div>
@@ -879,7 +860,7 @@ export function VerseItem({
           isTranslationLoading) && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full py-1.5 border-t border-teal-500/25 flex flex-col gap-1.5 px-2.5 sm:px-3 bg-teal-500/5 dark:bg-teal-950/25 transition-all duration-200 select-none"
+          className="hidden md:flex w-full py-1.5 border-t border-teal-500/25 flex-col gap-1.5 px-2.5 sm:px-3 bg-teal-500/5 dark:bg-teal-950/25 transition-all duration-200 select-none"
         >
           {isTranslationLoading && translationDuration === 0 ? (
             <div className="flex items-center justify-between text-[11px] text-teal-700 dark:text-teal-300 font-medium py-0.5 animate-pulse">
@@ -917,18 +898,13 @@ export function VerseItem({
                 )}
               </button>
 
-              {/* Language & Voice Badge */}
-              <div className="flex items-center gap-1 shrink-0">
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-teal-500/15 text-teal-800 dark:text-teal-300 font-sans">
-                  {isUrdu ? "ترجمہ آڈیو" : "Translation"}
-                </span>
-                <span
-                  className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[85px] sm:max-w-[130px] hidden sm:inline"
-                  title={translationVoiceLabel}
-                >
-                  {translationVoiceLabel}
-                </span>
-              </div>
+              {/* Voice Label */}
+              <span
+                className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[110px] sm:max-w-[150px] shrink-0"
+                title={translationVoiceLabel}
+              >
+                {translationVoiceLabel}
+              </span>
 
               {/* Interactive Ultra-Thin Seekbar Track + Playhead Knob */}
               <div className="relative flex-1 flex items-center group py-1 min-w-[60px]">
@@ -974,20 +950,6 @@ export function VerseItem({
                 onChangeRate={setPlaybackRate}
                 accent="teal"
               />
-
-              {/* Stop Translation Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  stopTranslationAudio();
-                }}
-                aria-label="Stop translation audio"
-                className="p-1 rounded text-[var(--muted-foreground)] hover:text-red-500 hover:bg-[var(--hover-bg)] transition-colors cursor-pointer shrink-0"
-                title="Stop translation audio"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
             </div>
           )}
         </div>

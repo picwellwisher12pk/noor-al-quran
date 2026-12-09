@@ -17,7 +17,8 @@ import { MobileReaderBar } from "@/components/mobile/MobileReaderBar";
 import { MobileAyahActionDock } from "@/components/mobile/MobileAyahActionDock";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { useSearchParams } from "next/navigation";
-import { Loader2, ArrowUp, History, X, Compass } from "lucide-react";
+import Link from "next/link";
+import { Loader2, ArrowUp, ArrowLeft, ArrowRight, History, X, Compass } from "lucide-react";
 
 interface SurahReaderProps {
   chapter: Chapter;
@@ -672,26 +673,23 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
 
   return (
     <div className="flex-1 flex flex-col w-full h-full relative">
-      {/* Sticky Workspace Toolbar — Desktop or Mobile */}
-      {isMobile ? (
-        <MobileReaderBar
-          chapterId={chapter.id}
-          chapterName={chapter.name_simple}
-          chapterArabic={chapter.name_arabic}
-          totalAyahs={chapter.verses_count}
-          verses={verses}
-          onJumpToAyah={jumpToAyah}
-        />
-      ) : (
-        <DesktopToolbar
-          chapterId={chapter.id}
-          chapterName={chapter.name_simple}
-          chapterArabic={chapter.name_arabic}
-          totalAyahs={chapter.verses_count}
-          verses={verses}
-          onJumpToAyah={jumpToAyah}
-        />
-      )}
+      {/* Sticky Workspace Toolbar — CSS-isolated Mobile & Desktop bars (zero hydration mismatch) */}
+      <MobileReaderBar
+        chapterId={chapter.id}
+        chapterName={chapter.name_simple}
+        chapterArabic={chapter.name_arabic}
+        totalAyahs={chapter.verses_count}
+        verses={verses}
+        onJumpToAyah={jumpToAyah}
+      />
+      <DesktopToolbar
+        chapterId={chapter.id}
+        chapterName={chapter.name_simple}
+        chapterArabic={chapter.name_arabic}
+        totalAyahs={chapter.verses_count}
+        verses={verses}
+        onJumpToAyah={jumpToAyah}
+      />
 
       {/* Reading Canvas Container */}
       <div
@@ -882,9 +880,9 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
           </div>
         )}
 
-        {/* Surah Completion Indicator when all verses are loaded */}
+        {/* Surah Completion Indicator + Next / Previous Surah Navigation */}
         {currentPage >= totalPages && verses.length >= chapter.verses_count && (
-          <div className="py-8 text-center my-4 border-t border-[var(--border-subtle)]/60">
+          <div className="py-6 text-center my-4 border-t border-[var(--border-subtle)]/60 space-y-4">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--surface-raised)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] shadow-xs">
               <span className="font-arabic text-emerald-600 dark:text-emerald-400 text-sm">۞</span>
               <span className="font-medium text-[var(--foreground)]">
@@ -894,13 +892,40 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
               </span>
               <span className="font-arabic text-emerald-600 dark:text-emerald-400 text-sm">۞</span>
             </div>
+
+            <div className="flex items-center justify-center gap-3 px-2">
+              {chapter.id > 1 && (
+                <Link
+                  href={`/surah/${chapter.id - 1}`}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--foreground)] transition-all active:scale-95"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>{isUrdu ? "پچھلی سورت" : "Previous Surah"}</span>
+                </Link>
+              )}
+              {chapter.id < 114 && (
+                <Link
+                  href={`/surah/${chapter.id + 1}`}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-all active:scale-95"
+                >
+                  <span>{isUrdu ? "اگلی سورت" : "Next Surah"}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </div>
           </div>
         )}
       </div>
 
       {/* Floating Gentle Re-center Pill when user scrolled away during recitation or translation */}
       {isActivePlayback && isDetachedFromRecitation && currentVerseKey && isRecitingVerseOffscreen && (
-        <div className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-bottom-3 duration-200 ${
+            isMobile
+              ? "bottom-[calc(72px+var(--safe-bottom,0px))]"
+              : "bottom-20"
+          }`}
+        >
           <button
             type="button"
             onClick={handleRecenterRecitation}
@@ -934,7 +959,13 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
           type="button"
           onClick={scrollToTop}
           aria-label="Scroll to top"
-          className="fixed bottom-14 right-6 z-30 p-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary)]/80 text-white shadow-lg transition-all cursor-pointer"
+          className={`fixed right-4 sm:right-6 z-30 p-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary)]/80 text-white shadow-lg transition-all cursor-pointer ${
+            isMobile
+              ? isActivePlayback || selectedAyahKey
+                ? "bottom-[calc(130px+var(--safe-bottom,0px))]"
+                : "bottom-[calc(20px+var(--safe-bottom,0px))]"
+              : "bottom-14"
+          }`}
           title={isUrdu ? "اوپر جائیں" : "Scroll to Top"}
         >
           <ArrowUp className="h-4 w-4" />

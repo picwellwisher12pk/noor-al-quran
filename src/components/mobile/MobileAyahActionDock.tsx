@@ -50,6 +50,7 @@ export function MobileAyahActionDock({
   const {
     currentVerseKey,
     isPlaying,
+    isPlayingTranslation,
     isLoading,
     playVerse,
     togglePlayPause,
@@ -70,9 +71,15 @@ export function MobileAyahActionDock({
   const [isSajdahOpen, setIsSajdahOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
 
-  // Active key is selectedAyahKey, or falling back to current playing verse key if audio is active
-  const activeKey = selectedAyahKey || (isPlaying ? currentVerseKey : null);
+  // Only surface the floating Ayah Action Dock when the user explicitly tapped a verse
+  // in the current Surah, so stale keys from other Surahs never leave a dead toolbar.
+  const activeKey =
+    selectedAyahKey && selectedAyahKey.startsWith(`${chapterId}:`)
+      ? selectedAyahKey
+      : null;
   if (!activeKey) return null;
+
+  const isAudioBarVisible = Boolean(currentVerseKey || isPlaying || isPlayingTranslation);
 
   const currentVerse = verses.find((v) => v.verse_key === activeKey);
   const sajdahInfo = getSajdahInfo(activeKey);
@@ -88,7 +95,7 @@ export function MobileAyahActionDock({
     if (isCurrentPlaying) {
       togglePlayPause();
     } else {
-      playVerse(chapterId, activeKey);
+      playVerse(chapterId, activeKey, verses);
     }
   };
 
@@ -153,11 +160,11 @@ export function MobileAyahActionDock({
 
   return (
     <div
-      className="md:hidden fixed z-30 inset-x-3 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3"
+      className="md:hidden fixed z-40 inset-x-3 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 touch-manipulation"
       style={{
-        bottom: isPlaying
-          ? "calc(64px + env(safe-area-inset-bottom, 0px))"
-          : "calc(16px + env(safe-area-inset-bottom, 0px))",
+        bottom: isAudioBarVisible
+          ? "calc(68px + var(--safe-bottom, 0px))"
+          : "calc(16px + var(--safe-bottom, 0px))",
       }}
     >
       <div className="mx-auto max-w-md rounded-2xl bg-[var(--surface-raised)]/95 backdrop-blur-md border border-[var(--card-border)] shadow-xl p-2.5 flex items-center justify-between gap-1 text-[var(--foreground)]">

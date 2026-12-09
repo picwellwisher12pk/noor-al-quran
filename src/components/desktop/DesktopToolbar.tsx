@@ -72,7 +72,7 @@ export function DesktopToolbar({
   };
 
   return (
-    <div className="h-11 w-full flex-none flex items-center justify-between px-4 bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] select-none text-xs z-20">
+    <div className="hidden md:flex h-11 w-full flex-none items-center justify-between px-4 bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] select-none text-xs z-20">
       {/* Left: Previous / Next Surah & Chapter Title */}
       <div className="flex items-center gap-2">
         {/* Prev Surah */}

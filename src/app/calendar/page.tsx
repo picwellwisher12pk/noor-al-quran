@@ -80,12 +80,12 @@ export default function CalendarPage() {
               <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-[var(--foreground)]">
                 Reading Calendar &amp; Streak
               </h1>
-              <span className="font-arabic text-xs sm:text-sm text-emerald-400 font-semibold hidden sm:inline" dir="rtl">
+              <span className="font-arabic text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline" dir="rtl">
                 سجل القراءة والاستمرارية
               </span>
               {currentStreak > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 animate-pulse">
-                  <Flame className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
+                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 animate-pulse">
+                  <Flame className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
                   <span>{currentStreak}d Streak</span>
                 </div>
               )}
@@ -100,7 +100,7 @@ export default function CalendarPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/learn"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] text-emerald-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] text-emerald-700 dark:text-emerald-400 border border-[var(--border-subtle)] transition-colors"
           >
             <GraduationCap className="h-3.5 w-3.5" />
             <span>Learn Studio</span>

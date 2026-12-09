@@ -142,7 +142,7 @@ export function WordByWord({
                 </span>
               )}
 
-              {/* Hover Controls: Audio Pronunciation */}
+              {/* Pronunciation button: visible on touch devices & on hover for desktop */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -154,7 +154,8 @@ export function WordByWord({
                     playAudioSafely(undefined, word.text_uthmani || word.text);
                   }
                 }}
-                className="absolute -top-1.5 -left-1.5 p-1 rounded-full bg-[var(--primary)] text-white shadow opacity-0 group-hover:opacity-100 transition-opacity hover:scale-110 z-10 cursor-pointer"
+                aria-label={`Pronounce ${displayArabicWord}`}
+                className="absolute -top-1.5 -left-1.5 p-1 rounded-full bg-[var(--primary)] text-white shadow opacity-75 md:opacity-0 md:group-hover:opacity-100 transition-opacity hover:scale-110 z-10 cursor-pointer"
                 title="Pronounce Word"
               >
                 <Volume2 className="h-2.5 w-2.5" />

@@ -152,8 +152,8 @@ jobs:
           fi
           chmod +x src-tauri/gen/android/gradlew 2>/dev/null || true
 
-      # ── Inject Android Permissions ─────────────────────────────
-      - name: Inject Android Permissions
+      # ── Inject Android Permissions & Safe-Area WindowInsets ────
+      - name: Inject Android Permissions & Safe-Area Insets
         shell: bash
         run: |
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
@@ -170,6 +170,257 @@ jobs:
                 echo "[CI] Permissions already present."
               fi
             fi
+            if ! grep -q 'android:scheme="nooralquran"' "$MANIFEST"; then
+              sed -i '/<\/activity>/i \            <intent-filter>\n                <action android:name="android.intent.action.VIEW" \/>\n                <category android:name="android.intent.category.DEFAULT" \/>\n                <category android:name="android.intent.category.BROWSABLE" \/>\n                <data android:scheme="nooralquran" android:host="oauth" \/>\n            </intent-filter>' "$MANIFEST"
+              echo "[CI] Injected nooralquran://oauth deep-link intent-filter."
+            fi
+          fi
+
+          # Bridge exact Android status-bar/notch insets AND native MediaStore Save/Copy/Share bridge into WebView
+          MAIN_ACT=$(find src-tauri/gen/android/app/src/main/java -name "MainActivity.kt" | head -n 1 || true)
+          if [ -n "$MAIN_ACT" ] && [ -f "$MAIN_ACT" ] && ! grep -q "__NAQ_ANDROID__" "$MAIN_ACT"; then
+            PKG_LINE=$(grep -E '^package ' "$MAIN_ACT" | head -n 1)
+            cat > "$MAIN_ACT" <<'KOTLIN_EOF'
+          __PKG_LINE__
+
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.ContentValues
+          import android.content.Context
+          import android.content.Intent
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Environment
+          import android.provider.MediaStore
+          import android.util.Base64
+          import android.view.ViewGroup
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebView
+          import androidx.activity.enableEdgeToEdge
+          import androidx.core.view.ViewCompat
+          import androidx.core.view.WindowInsetsCompat
+          import org.json.JSONObject
+          import java.io.File
+
+          class NoorAndroidBridge(private val activity: TauriActivity) {
+            private fun writePngToMediaStore(base64Png: String, fileName: String): Uri? {
+              val clean = if (base64Png.contains(";base64,")) {
+                base64Png.substringAfter(";base64,")
+              } else {
+                base64Png
+              }
+              val bytes = Base64.decode(clean.trim(), Base64.DEFAULT)
+              val safeName = (fileName.substringAfterLast('/').ifEmpty { "noor-ul-quran-verse.png" })
+                .let { if (it.lowercase().endsWith(".png")) it else "$it.png" }
+
+              val resolver = activity.contentResolver
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                  put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
+                  put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                  put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Noor-ul-Quran")
+                  put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+                resolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                resolver.update(uri, done, null, null)
+                return uri
+              } else {
+                val dir = activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: activity.cacheDir
+                val folder = File(dir, "Noor-ul-Quran").apply { mkdirs() }
+                val file = File(folder, safeName)
+                file.writeBytes(bytes)
+                val values = ContentValues().apply {
+                  put(MediaStore.Images.Media.DATA, file.absolutePath)
+                  put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                }
+                return resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: Uri.fromFile(file)
+              }
+            }
+
+            @JavascriptInterface
+            fun savePngToGallery(base64Png: String, fileName: String): String {
+              return try {
+                val uri = writePngToMediaStore(base64Png, fileName)
+                if (uri != null) "Pictures/Noor-ul-Quran/$fileName" else ""
+              } catch (e: Exception) {
+                ""
+              }
+            }
+
+            @JavascriptInterface
+            fun copyImageToClipboard(base64Png: String, fileName: String): Boolean {
+              return try {
+                val uri = writePngToMediaStore(base64Png, fileName) ?: return false
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = ClipData.newUri(activity.contentResolver, "Noor-ul-Quran Verse", uri)
+                clipboard.setPrimaryClip(clip)
+                true
+              } catch (e: Exception) {
+                false
+              }
+            }
+
+            @JavascriptInterface
+            fun shareImage(base64Png: String, fileName: String, caption: String): Boolean {
+              return try {
+                val uri = writePngToMediaStore(base64Png, fileName) ?: return false
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                  type = "image/png"
+                  putExtra(Intent.EXTRA_STREAM, uri)
+                  if (caption.isNotBlank()) {
+                    putExtra(Intent.EXTRA_TEXT, caption)
+                  }
+                  clipData = ClipData.newRawUri("Noor-ul-Quran Verse", uri)
+                  addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(intent, "Share Quran Verse").apply {
+                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(chooser)
+                true
+              } catch (e: Exception) {
+                false
+              }
+            }
+
+            @JavascriptInterface
+            fun shareText(title: String, text: String): Boolean {
+              return try {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                  type = "text/plain"
+                  if (title.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, title)
+                  putExtra(Intent.EXTRA_TEXT, text)
+                }
+                val chooser = Intent.createChooser(intent, title.ifBlank { "Share Quran Verse" }).apply {
+                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(chooser)
+                true
+              } catch (e: Exception) {
+                false
+              }
+            }
+
+            @JavascriptInterface
+            fun openExternalUrl(url: String): Boolean {
+              return try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(intent)
+                true
+              } catch (_: Exception) {
+                false
+              }
+            }
+
+            @JavascriptInterface
+            fun consumePendingOAuthCallback(): String {
+              return (activity as? MainActivity)?.consumePendingOAuthCallback() ?: ""
+            }
+          }
+
+          class MainActivity : TauriActivity() {
+            private var bridgeAttached = false
+            private var pendingOAuthCallbackJson: String? = null
+
+            private fun parseParamsIntoJson(raw: String?, json: JSONObject) {
+              if (raw.isNullOrBlank()) return
+              raw.split("&").forEach { pair ->
+                if (pair.isBlank()) return@forEach
+                val idx = pair.indexOf('=')
+                val key = Uri.decode(if (idx >= 0) pair.substring(0, idx) else pair)
+                val value = Uri.decode(if (idx >= 0) pair.substring(idx + 1) else "")
+                if (key.isNotBlank()) {
+                  json.put(key, value)
+                }
+              }
+            }
+
+            private fun dispatchOAuthJsonToWebView(jsonStr: String) {
+              val webView = findWebView(window.decorView) ?: return
+              val escaped = JSONObject.quote(jsonStr)
+              webView.post {
+                webView.evaluateJavascript(
+                  "window.dispatchEvent(new CustomEvent('naq:oauth-callback', { detail: JSON.parse($escaped) }));",
+                  null
+                )
+              }
+            }
+
+            private fun handleOAuthIntent(intent: Intent?) {
+              val data = intent?.data ?: return
+              val scheme = data.scheme ?: return
+              if (scheme != "nooralquran" && scheme != "com.nooralquran.app") return
+
+              val json = JSONObject()
+              parseParamsIntoJson(data.encodedQuery, json)
+              parseParamsIntoJson(data.encodedFragment, json)
+              if (json.length() == 0) return
+
+              val payload = json.toString()
+              pendingOAuthCallbackJson = payload
+              dispatchOAuthJsonToWebView(payload)
+            }
+
+            fun consumePendingOAuthCallback(): String {
+              val value = pendingOAuthCallbackJson ?: ""
+              pendingOAuthCallbackJson = null
+              return value
+            }
+
+            private fun findWebView(view: android.view.View?): WebView? {
+              if (view is WebView) return view
+              if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                  val found = findWebView(view.getChildAt(i))
+                  if (found != null) return found
+                }
+              }
+              return null
+            }
+
+            private fun ensureBridge(webView: WebView?) {
+              if (webView != null && !bridgeAttached) {
+                bridgeAttached = true
+                webView.addJavascriptInterface(NoorAndroidBridge(this), "__NAQ_ANDROID__")
+              }
+            }
+
+            override fun onCreate(savedInstanceState: Bundle?) {
+              enableEdgeToEdge()
+              super.onCreate(savedInstanceState)
+              handleOAuthIntent(intent)
+              val contentView = findViewById<android.view.View>(android.R.id.content)
+              contentView?.post {
+                ensureBridge(findWebView(window.decorView))
+                pendingOAuthCallbackJson?.let { dispatchOAuthJsonToWebView(it) }
+              }
+              if (contentView != null) {
+                ViewCompat.setOnApplyWindowInsetsListener(contentView) { v, windowInsets ->
+                  val insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                  )
+                  v.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+                  v.post { ensureBridge(findWebView(window.decorView)) }
+                  WindowInsetsCompat.CONSUMED
+                }
+              }
+            }
+
+            override fun onNewIntent(intent: Intent) {
+              super.onNewIntent(intent)
+              setIntent(intent)
+              handleOAuthIntent(intent)
+            }
+          }
+          KOTLIN_EOF
+            sed -i 's/^          //' "$MAIN_ACT"
+            sed -i "s|__PKG_LINE__|$PKG_LINE|" "$MAIN_ACT"
+            echo "[CI] Patched $MAIN_ACT with WindowInsets + NoorAndroidBridge (__NAQ_ANDROID__)."
           fi
 
       # ── Build APKs ─────────────────────────────────────────────
@@ -180,6 +431,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
           NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID || vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
         shell: bash
         run: |
           echo "[CI] Building Release APK — v${{ env.APP_VERSION }}..."

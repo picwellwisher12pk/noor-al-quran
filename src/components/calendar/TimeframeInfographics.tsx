@@ -168,42 +168,45 @@ export function TimeframeInfographics({
         </div>
 
         {/* Modern Segmented Control (Solid Flat Theme) */}
-        <div className="flex items-center p-1 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs self-stretch sm:self-auto overflow-x-auto scrollbar-none">
+        <div className="grid grid-cols-3 sm:flex items-center p-1 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs w-full sm:w-auto gap-1">
           <button
             type="button"
             onClick={() => setActiveTab("days")}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
               activeTab === "days"
                 ? "bg-emerald-600 dark:bg-emerald-500 text-white shadow-sm"
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)]"
             }`}
           >
-            <BarChart3 className="h-3.5 w-3.5" />
-            <span>14-Day Timeline</span>
+            <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+            <span className="sm:hidden">14 Days</span>
+            <span className="hidden sm:inline">14-Day Timeline</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("weekdays")}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
               activeTab === "weekdays"
                 ? "bg-emerald-600 dark:bg-emerald-500 text-white shadow-sm"
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)]"
             }`}
           >
-            <CalendarDays className="h-3.5 w-3.5" />
-            <span>Days of Week</span>
+            <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+            <span className="sm:hidden">Weekdays</span>
+            <span className="hidden sm:inline">Days of Week</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("months")}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
               activeTab === "months"
                 ? "bg-emerald-600 dark:bg-emerald-500 text-white shadow-sm"
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)]"
             }`}
           >
-            <TrendingUp className="h-3.5 w-3.5" />
-            <span>Monthly Growth</span>
+            <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+            <span className="sm:hidden">Monthly</span>
+            <span className="hidden sm:inline">Monthly Growth</span>
           </button>
         </div>
       </div>

@@ -97,18 +97,6 @@ export function AudioPlayerBar() {
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)] truncate">
               <span>{currentReciter ? currentReciter.reciter_name : "Reciter"}</span>
-              <button
-                type="button"
-                onClick={toggleTranslationPlayPause}
-                className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-full border transition-all cursor-pointer ${
-                  isPlayingTranslation
-                    ? "bg-teal-500/20 text-teal-600 dark:text-teal-400 border-teal-500/40 font-bold"
-                    : "bg-[var(--surface-card)] text-[var(--muted-foreground)] hover:text-teal-600 border-[var(--border-subtle)]"
-                }`}
-                title={isPlayingTranslation ? "Translation playing (click to pause)" : "Click to play translation audio"}
-              >
-                {isPlayingTranslation ? "🗣️ Translation Audio" : "Play Translation"}
-              </button>
             </div>
           </div>
         </div>
@@ -215,15 +203,6 @@ export function AudioPlayerBar() {
           >
             <Gauge className="h-3.5 w-3.5" />
             <span className="text-[10px] font-mono">{playbackRate}x</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={stopAudio}
-            aria-label="Close audio player"
-            className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors"
-          >
-            <X className="h-4 w-4" />
           </button>
         </div>
       </div>

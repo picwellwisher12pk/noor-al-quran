@@ -43,7 +43,11 @@ const PREVIEW_WORDS = [
   { arUthmani: "ٱلْعَـٰلَمِينَ", arIndopak: "الۡعٰلَمِيۡنَ", tr: "l-ʿālamīn", en: "of the worlds", ur: "تمام جہانوں کا" },
 ];
 
-export function SetupWizardPreview() {
+export function SetupWizardPreview({
+  compactMobile = false,
+}: {
+  compactMobile?: boolean;
+}) {
   const { themeStyle, themeMode, resolvedMode } = useTheme();
   const { language } = useLanguage();
   const { prefs } = useReadingPreferences();
@@ -79,7 +83,7 @@ export function SetupWizardPreview() {
   return (
     <div className="h-full flex flex-col rounded-2xl bg-[var(--surface-card)] border border-[var(--card-border)] overflow-hidden shadow-inner">
       {/* Preview Header */}
-      <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--surface-raised)] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3.5 sm:px-4 py-2 sm:py-3 border-b border-[var(--border-subtle)] bg-[var(--surface-raised)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
             <BookOpen className="w-3.5 h-3.5" />
@@ -88,9 +92,11 @@ export function SetupWizardPreview() {
             <div className="text-xs font-bold text-[var(--foreground)]">
               Live Reader Preview
             </div>
-            <div className="text-[10px] text-[var(--muted-foreground)]">
-              Surah Al-Fatihah (1:1–1:2) • Updates in real time
-            </div>
+            {!compactMobile && (
+              <div className="text-[10px] text-[var(--muted-foreground)]">
+                Surah Al-Fatihah (1:1–1:2) • Updates in real time
+              </div>
+            )}
           </div>
         </div>
 
@@ -110,7 +116,7 @@ export function SetupWizardPreview() {
       </div>
 
       {/* Preview Body */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[var(--background)]">
+      <div className={`flex-1 overflow-y-auto space-y-3 bg-[var(--background)] ${compactMobile ? "p-2.5" : "p-4 sm:p-5 space-y-4"}`}>
         {/* Mushaf Mode Preview */}
         {readingMode === "mushaf" ? (
           <div className="p-5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--card-border)] space-y-4">
@@ -222,6 +228,7 @@ export function SetupWizardPreview() {
             </div>
 
             {/* Verse 1:2 (with Word-by-Word & Waqf preview) */}
+            {!compactMobile && (
             <div
               className={`rounded-2xl bg-[var(--surface-raised)] border border-emerald-500/35 ${
                 readingMode === "compact" ? "p-3 space-y-2" : "p-4 space-y-3"
@@ -338,11 +345,13 @@ export function SetupWizardPreview() {
                 </p>
               )}
             </div>
+            )}
           </div>
         )}
       </div>
 
       {/* Preview Footer: Audio & Reciter Status */}
+      {!compactMobile && (
       <div className="px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--surface-raised)] flex items-center justify-between gap-3">
         <div className="min-w-0 flex items-center gap-2">
           <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -379,6 +388,7 @@ export function SetupWizardPreview() {
           )}
         </button>
       </div>
+      )}
     </div>
   );
 }

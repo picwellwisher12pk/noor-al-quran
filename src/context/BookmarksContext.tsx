@@ -32,25 +32,32 @@ export function BookmarksProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    try {
-      const savedBookmarks = localStorage.getItem("naq_bookmarks");
-      if (savedBookmarks) {
-        setBookmarks(JSON.parse(savedBookmarks));
+    const loadBookmarks = () => {
+      try {
+        const savedBookmarks = localStorage.getItem("naq_bookmarks");
+        if (savedBookmarks) {
+          setBookmarks(JSON.parse(savedBookmarks));
+        }
+        const savedLastRead = localStorage.getItem("naq_last_read");
+        if (savedLastRead) {
+          setLastRead(JSON.parse(savedLastRead));
+        }
+      } catch (e) {
+        console.error("Failed to load bookmarks from storage:", e);
       }
-      const savedLastRead = localStorage.getItem("naq_last_read");
-      if (savedLastRead) {
-        setLastRead(JSON.parse(savedLastRead));
-      }
-    } catch (e) {
-      console.error("Failed to load bookmarks from storage:", e);
-    }
+    };
+    loadBookmarks();
     setMounted(true);
+
+    window.addEventListener("naq:cloud-sync-applied", loadBookmarks);
+    return () => window.removeEventListener("naq:cloud-sync-applied", loadBookmarks);
   }, []);
 
   useEffect(() => {
     if (!mounted) return;
     try {
       localStorage.setItem("naq_bookmarks", JSON.stringify(bookmarks));
+      window.dispatchEvent(new Event("naq:local-data-changed"));
     } catch (e) {
       console.error("Failed to persist bookmarks:", e);
     }
@@ -60,6 +67,7 @@ export function BookmarksProvider({ children }: { children: React.ReactNode }) {
     if (!mounted || !lastRead) return;
     try {
       localStorage.setItem("naq_last_read", JSON.stringify(lastRead));
+      window.dispatchEvent(new Event("naq:local-data-changed"));
     } catch (e) {
       console.error("Failed to persist last read:", e);
     }

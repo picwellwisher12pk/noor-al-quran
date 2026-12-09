@@ -8,13 +8,12 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
 import {
   ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
   Play,
   Pause,
   Layers,
-  Sparkles,
   BookOpen,
+  GraduationCap,
+  SlidersHorizontal,
   Menu,
 } from "lucide-react";
 import Link from "next/link";
@@ -38,17 +37,20 @@ export function MobileReaderBar({
   onJumpToAyah,
 }: MobileReaderBarProps) {
   const isMobile = useIsMobile();
-  const { prefs, setArabicFontSize } = useReadingPreferences();
+  const { prefs, setQuranStudyMode } = useReadingPreferences();
   const { isPlaying, playSurah, togglePlayPause, currentChapterId } = useAudio();
   const { isUrdu } = useLanguage();
-  const { setIsMobileSurahDrawerOpen, setIsMobileMenuOpen } = useDesktopWorkspace();
+  const {
+    setIsMobileSurahDrawerOpen,
+    setIsMobileMenuOpen,
+    setIsLiveSettingsOpen,
+  } = useDesktopWorkspace();
 
   const [isJumpOpen, setIsJumpOpen] = useState(false);
   const [ayahInput, setAyahInput] = useState("");
 
-  if (!isMobile) return null;
-
   const isThisChapterPlaying = isPlaying && currentChapterId === chapterId;
+  const studyMode = prefs.quranStudyMode || "read";
 
   const handleJump = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,11 +62,6 @@ export function MobileReaderBar({
     }
   };
 
-  const decreaseFontSize = () =>
-    setArabicFontSize(Math.max(22, prefs.arabicFontSize - 2));
-  const increaseFontSize = () =>
-    setArabicFontSize(Math.min(56, prefs.arabicFontSize + 2));
-
   const handlePlayPause = () => {
     if (isThisChapterPlaying) {
       togglePlayPause();
@@ -75,7 +72,7 @@ export function MobileReaderBar({
 
   return (
     <header
-      className="w-full flex-none bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none shadow-xs pt-[env(safe-area-inset-top,0px)]"
+      className="md:hidden w-full flex-none bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none shadow-xs pt-[var(--safe-top,0px)]"
       dir={isUrdu ? "rtl" : "ltr"}
     >
       <div className="h-12 px-2.5 flex items-center justify-between gap-1">
@@ -87,7 +84,7 @@ export function MobileReaderBar({
             aria-label="Back to Surahs"
             className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95 shrink-0"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className={`h-4 w-4 ${isUrdu ? "rotate-180" : ""}`} />
           </Link>
 
           {/* Surah Badge */}
@@ -122,52 +119,73 @@ export function MobileReaderBar({
                 onChange={(e) => setAyahInput(e.target.value)}
                 placeholder={`1-${totalAyahs}`}
                 autoFocus
-                className="w-13 px-1.5 py-0.5 text-base sm:text-xs rounded bg-[var(--surface-card)] border border-[var(--primary)] text-[var(--foreground)] focus:outline-none font-mono text-center"
+                className="w-14 px-1.5 py-0.5 text-base sm:text-xs rounded bg-[var(--surface-card)] border border-[var(--primary)] text-[var(--foreground)] focus:outline-none font-mono text-center"
               />
               <button
                 type="submit"
-                className="px-2 py-0.5 rounded bg-[var(--primary)] text-white text-[10px] font-bold"
+                className="px-2 py-1 rounded bg-[var(--primary)] text-white text-[10px] font-bold"
               >
                 Go
               </button>
               <button
                 type="button"
                 onClick={() => setIsJumpOpen(false)}
-                className="px-1 text-xs text-[var(--muted-foreground)]"
+                className="px-1.5 py-1 text-xs text-[var(--muted-foreground)]"
               >
                 ✕
               </button>
             </form>
           ) : (
-            <button
-              type="button"
-              onClick={() => setIsJumpOpen(true)}
-              title={`Jump to Ayah (1-${totalAyahs})`}
-              className="px-2 py-1 rounded-md text-[11px] font-mono text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors"
-            >
-              Ayah
-            </button>
-          )}
+            <>
+              <button
+                type="button"
+                onClick={() => setIsJumpOpen(true)}
+                title={`Jump to Ayah (1-${totalAyahs})`}
+                className="px-2 py-1 rounded-md text-[11px] font-mono text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors"
+              >
+                Ayah
+              </button>
 
-          {/* Font Size A- / A+ */}
-          <button
-            type="button"
-            onClick={decreaseFontSize}
-            disabled={prefs.arabicFontSize <= 22}
-            aria-label="Decrease Font Size"
-            className="p-1 min-w-[28px] h-7 rounded text-[11px] font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] disabled:opacity-40"
-          >
-            A-
-          </button>
-          <button
-            type="button"
-            onClick={increaseFontSize}
-            disabled={prefs.arabicFontSize >= 56}
-            aria-label="Increase Font Size"
-            className="p-1 min-w-[28px] h-7 rounded text-[11px] font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] disabled:opacity-40"
-          >
-            A+
-          </button>
+              {/* Read / Learn (Word-by-Word) Mode Toggle */}
+              <button
+                type="button"
+                onClick={() => setQuranStudyMode(studyMode === "read" ? "learn" : "read")}
+                className={`px-2 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                  studyMode === "learn"
+                    ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                    : "bg-[var(--primary)]/12 border-[var(--primary)]/30 text-[var(--primary)]"
+                }`}
+                title={
+                  studyMode === "read"
+                    ? "Switch to Learn Mode (Word-by-word)"
+                    : "Switch to Reading Mode"
+                }
+              >
+                {studyMode === "learn" ? (
+                  <>
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    <span>{isUrdu ? "تعلیم" : "Learn"}</span>
+                  </>
+                ) : (
+                  <>
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{isUrdu ? "تلاوت" : "Read"}</span>
+                  </>
+                )}
+              </button>
+
+              {/* Quick Display / Font Size Settings */}
+              <button
+                type="button"
+                onClick={() => setIsLiveSettingsOpen(true)}
+                aria-label="Quick display settings"
+                className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95"
+                title={isUrdu ? "فونٹ اور ڈسپلے ترتیبات" : "Font & Display Settings"}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </button>
+            </>
+          )}
 
           {/* Recite Whole Surah Button */}
           <button

@@ -108,7 +108,7 @@ export function DesktopSidebar() {
 
   return (
     <aside
-      className={`h-full flex-none flex bg-[var(--surface-raised)] border-r border-[var(--border-subtle)] select-none z-30 transition-all duration-200 overflow-hidden ${
+      className={`hidden md:flex h-full flex-none bg-[var(--surface-raised)] border-r border-[var(--border-subtle)] select-none z-30 transition-all duration-200 overflow-hidden ${
         isReadingPage && isLeftSidebarOpen ? "w-80" : "w-12"
       }`}
     >

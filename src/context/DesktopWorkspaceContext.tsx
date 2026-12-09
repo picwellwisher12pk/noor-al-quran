@@ -109,7 +109,7 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
   const [inspectorWidth, setInspectorWidth] = useState<number>(400);
 
   const [selectedWord, setSelectedWord] = useState<Word | null>(null);
-  const [selectedAyahKey, setSelectedAyahKey] = useState<string | null>("1:1");
+  const [selectedAyahKey, setSelectedAyahKey] = useState<string | null>(null);
   const [selectedAyahArabic, setSelectedAyahArabic] = useState<string>("");
 
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -189,6 +189,17 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
       console.error("Error reading saved workspace settings:", e);
     }
     setMounted(true);
+
+    const handleCloudSync = () => {
+      try {
+        const savedReadingMode = localStorage.getItem("naq_reading_mode") as ReadingLayoutMode;
+        if (savedReadingMode === "continuous" || savedReadingMode === "compact" || savedReadingMode === "mushaf") {
+          setReadingMode(savedReadingMode);
+        }
+      } catch {}
+    };
+    window.addEventListener("naq:cloud-sync-applied", handleCloudSync);
+    return () => window.removeEventListener("naq:cloud-sync-applied", handleCloudSync);
   }, []);
 
   // Save persistent state changes

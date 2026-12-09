@@ -3,7 +3,6 @@
 import React, { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
-import { useIsMobile } from "@/hooks/useMediaQuery";
 import { DesktopTitleBar } from "./DesktopTitleBar";
 import { DesktopSidebar } from "./DesktopSidebar";
 import { DesktopRightInspector } from "./DesktopRightInspector";
@@ -33,7 +32,6 @@ export function DesktopShell({ children }: DesktopShellProps) {
   const pathname = usePathname();
   const isSurahReadingPage = pathname.startsWith("/surah");
   const isReadingPage = pathname === "/app" || isSurahReadingPage;
-  const isMobile = useIsMobile();
 
   const {
     isSearchOpen,
@@ -72,60 +70,47 @@ export function DesktopShell({ children }: DesktopShellProps) {
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[var(--background)] text-[var(--foreground)] select-none">
-      {/* Background Update Notification Banner */}
-      <UpdateNotificationBanner />
+      {/* 1. Top Chrome: Desktop TitleBar (>= 768px) or Mobile Header (< 768px on non-Surah pages) */}
+      <DesktopTitleBar />
+      {!isSurahReadingPage && <MobileHeader />}
 
-      {/* Dynamic Layout Branching: Strictly isolate Desktop and Mobile navigation */}
-      {isMobile ? (
-        /* ================= MOBILE PHONE VIEWPORT (< 768px) ================= */
-        <>
-          {/* 1. Mobile Top App Header (Only on Non-Surah Pages; SurahReader provides its own unified header) */}
-          {!isSurahReadingPage && <MobileHeader />}
+      {/* 2. Update Notification Banner (safely below top header/titlebar) */}
+      <div className="md:hidden">
+        <UpdateNotificationBanner variant={isSurahReadingPage ? "floating" : "inline"} />
+      </div>
+      <div className="hidden md:block">
+        <UpdateNotificationBanner variant="inline" />
+      </div>
 
-          {/* 2. Main Mobile Canvas: single container scrolling without nested conflicts */}
-          <main
-            className={`flex-1 w-full h-full relative flex flex-col select-text ${
-              isSurahReadingPage ? "overflow-hidden" : "overflow-y-auto pb-24"
-            }`}
-          >
-            {children}
-          </main>
+      {/* 3. Unified Workspace / Canvas (no SSR/client branch mismatch) */}
+      <div className="flex-1 w-full flex overflow-hidden relative min-h-0">
+        {/* Desktop Left Rail & Explorer (>= 768px) */}
+        <DesktopSidebar />
 
-          {/* 3. Mobile Docked Audio Player */}
-          <MobileAudioBar />
+        {/* Primary Reading & App Canvas */}
+        <main
+          className={`flex-1 h-full relative flex flex-col select-text min-w-0 ${
+            isSurahReadingPage
+              ? "overflow-hidden md:overflow-y-auto"
+              : "overflow-y-auto pb-24 md:pb-0"
+          }`}
+        >
+          {children}
+        </main>
 
-          {/* 4. Mobile Bottom Tab Bar (Only on Non-Surah Pages for maximum reading immersion) */}
-          {!isSurahReadingPage && <MobileBottomNav />}
+        {/* Desktop Right Linguistic & Tafseer Inspector (>= 768px) */}
+        {isReadingPage && <DesktopRightInspector />}
+      </div>
 
-          {/* 5. Mobile Drawers & Sheets */}
-          <MobileSurahDrawer />
-          <MobileInspectorSheet />
-          <MobileMenuSheet />
-        </>
-      ) : (
-        /* ================= DESKTOP / TABLET VIEWPORT (>= 768px) ================= */
-        <>
-          {/* 1. Desktop Window Titlebar (40px) */}
-          <DesktopTitleBar />
+      {/* 4. Bottom Chrome: Desktop Status Bar (>= 768px) or Mobile Audio/Nav (< 768px) */}
+      <DesktopStatusBar />
+      <MobileAudioBar />
+      {!isSurahReadingPage && <MobileBottomNav />}
 
-          {/* 2. Desktop Workspace / Canvas */}
-          <div className="flex-1 w-full flex overflow-hidden relative">
-            {/* Desktop Left Rail & Explorer (Collapsible) */}
-            <DesktopSidebar />
-
-            {/* Center Primary Reading & App Canvas */}
-            <main className="flex-1 h-full overflow-y-auto relative flex flex-col select-text">
-              {children}
-            </main>
-
-            {/* Desktop Right Linguistic & Tafseer Inspector (Collapsible) */}
-            {isReadingPage && <DesktopRightInspector />}
-          </div>
-
-          {/* 3. Desktop Bottom Status Bar (28px) */}
-          <DesktopStatusBar />
-        </>
-      )}
+      {/* 5. Mobile Drawers & Sheets (< 768px) */}
+      <MobileSurahDrawer />
+      <MobileInspectorSheet />
+      <MobileMenuSheet />
 
       {/* ================= SHARED GLOBAL MODALS & DRAWERS ================= */}
       {/* Global Command Palette / Search Modal (Ctrl+K) */}

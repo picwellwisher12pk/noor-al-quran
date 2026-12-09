@@ -209,7 +209,25 @@ function getUrduCanvasFont(font?: UrduFontFamily): string {
 }
 
 function getEnglishCanvasFont(): string {
-  return resolveCssFont("--font-geist-sans", 'system-ui, -apple-system, "Segoe UI", sans-serif');
+  return resolveCssFont("--font-inter", 'system-ui, -apple-system, "Segoe UI", sans-serif');
+}
+
+async function ensureCanvasFontsLoaded(
+  arabicFont: string,
+  urduFont: string,
+  englishFont: string
+): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts) return;
+  try {
+    await document.fonts.ready;
+    await Promise.allSettled([
+      document.fonts.load(`48px ${arabicFont}`, "بِسْمِ ٱللَّهِ"),
+      document.fonts.load(`32px ${urduFont}`, "اللہ کے نام سے"),
+      document.fonts.load(`600 24px ${englishFont}`, "Surah Noor-ul-Quran"),
+    ]);
+  } catch {
+    // Ignore font loader timing errors and proceed with available glyphs
+  }
 }
 
 function wrapTextLines(
@@ -262,16 +280,22 @@ function drawRoundedRect(
 export async function generateVerseImage(
   params: GenerateVerseImageParams
 ): Promise<GeneratedVerseImage> {
-  if (typeof document !== "undefined" && document.fonts?.ready) {
-    await document.fonts.ready;
-  }
-
   const preset =
     SHARE_ASPECT_RATIOS.find((p) => p.id === params.aspectRatioId) || SHARE_ASPECT_RATIOS[2];
   const theme =
     SHARE_CARD_THEMES.find((t) => t.id === params.themeId) || SHARE_CARD_THEMES[0];
 
-  const { width, height } = preset;
+  const arabicFontFamily = getArabicCanvasFont(
+    params.arabicFont,
+    params.contentOptions.arabicScript
+  );
+  const urduFontFamily = getUrduCanvasFont(params.urduFont);
+  const englishFontFamily = getEnglishCanvasFont();
+
+  await ensureCanvasFontsLoaded(arabicFontFamily, urduFontFamily, englishFontFamily);
+
+  const width = preset.width;
+  let height = preset.height;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -279,6 +303,132 @@ export async function generateVerseImage(
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw new Error("Canvas 2D context unavailable");
+  }
+
+  // Layout metrics based on target width/height
+  const baseUnit = Math.min(width, height);
+  const frameInset = Math.round(baseUnit * 0.042);
+  const frameRadius = Math.round(baseUnit * 0.03);
+  const contentPadX = Math.round(width * 0.095);
+  const maxTextWidth = width - contentPadX * 2;
+  const topPad = frameInset + Math.round(baseUnit * 0.055);
+  const bottomPad = frameInset + Math.round(baseUnit * 0.055);
+
+  const arabicText = params.contentOptions.includeArabic
+    ? getShareArabicText(params.payload.verse, params.contentOptions.arabicScript)
+    : "";
+  const urduText =
+    params.contentOptions.includeUrdu && params.translations.urduText
+      ? params.translations.urduText
+      : "";
+  const englishText =
+    params.contentOptions.includeEnglish && params.translations.englishText
+      ? `"${params.translations.englishText}"`
+      : "";
+
+  const headerHeight = params.contentOptions.includeReference ? Math.round(baseUnit * 0.075) : 0;
+  const footerHeight =
+    params.contentOptions.includeWatermark ||
+    (params.contentOptions.includeEnglish && !!englishText) ||
+    (params.contentOptions.includeUrdu && !!urduText)
+      ? Math.round(baseUnit * 0.06)
+      : 0;
+
+  const availableBodyHeight =
+    height - topPad - bottomPad - headerHeight - footerHeight - Math.round(baseUnit * 0.04);
+
+  // Auto-fit typography scale (never clips or truncates long ayahs)
+  const baseScale = baseUnit / 1080;
+  const isWideShort = width / height > 1.5;
+  const initialArabicSize = Math.round((isWideShort ? 44 : 58) * baseScale);
+  const initialUrduSize = Math.round((isWideShort ? 28 : 34) * baseScale);
+  const initialEnglishSize = Math.round((isWideShort ? 24 : 30) * baseScale);
+
+  let scale = 1;
+  let measured: {
+    arabicSize: number;
+    urduSize: number;
+    englishSize: number;
+    arabicLineHeight: number;
+    urduLineHeight: number;
+    englishLineHeight: number;
+    arabicLines: string[];
+    urduLines: string[];
+    englishLines: string[];
+    blockGap: number;
+    totalHeight: number;
+  } | null = null;
+
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const arabicSize = Math.max(18, Math.round(initialArabicSize * scale));
+    const urduSize = Math.max(14, Math.round(initialUrduSize * scale));
+    const englishSize = Math.max(13, Math.round(initialEnglishSize * scale));
+
+    const compactFactor = scale < 0.65 ? 0.9 : 1;
+    const arabicLineHeight = Math.round(arabicSize * 1.82 * compactFactor);
+    const urduLineHeight = Math.round(urduSize * 1.92 * compactFactor);
+    const englishLineHeight = Math.round(englishSize * 1.48 * compactFactor);
+    const blockGap = Math.round(baseUnit * 0.034 * Math.max(0.5, scale));
+
+    const arabicLines = arabicText
+      ? wrapTextLines(ctx, arabicText, maxTextWidth, `${arabicSize}px ${arabicFontFamily}`, "rtl")
+      : [];
+    const urduLines = urduText
+      ? wrapTextLines(ctx, urduText, maxTextWidth, `${urduSize}px ${urduFontFamily}`, "rtl")
+      : [];
+    const englishLines = englishText
+      ? wrapTextLines(ctx, englishText, maxTextWidth, `${englishSize}px ${englishFontFamily}`, "ltr")
+      : [];
+
+    const blocks: number[] = [];
+    if (arabicLines.length) blocks.push(arabicLines.length * arabicLineHeight);
+    if (urduLines.length) blocks.push(urduLines.length * urduLineHeight);
+    if (englishLines.length) blocks.push(englishLines.length * englishLineHeight);
+
+    const dividerOverhead =
+      arabicLines.length > 0 && (urduLines.length > 0 || englishLines.length > 0)
+        ? Math.round(blockGap * 1.5)
+        : 0;
+    const nonDividerGaps =
+      arabicLines.length > 0 && urduLines.length > 0 && englishLines.length > 0
+        ? Math.round(blockGap * 0.8)
+        : arabicLines.length === 0 && urduLines.length > 0 && englishLines.length > 0
+        ? Math.round(blockGap * 0.8)
+        : 0;
+
+    const totalHeight =
+      blocks.reduce((sum, h) => sum + h, 0) + dividerOverhead + nonDividerGaps;
+
+    measured = {
+      arabicSize,
+      urduSize,
+      englishSize,
+      arabicLineHeight,
+      urduLineHeight,
+      englishLineHeight,
+      arabicLines,
+      urduLines,
+      englishLines,
+      blockGap,
+      totalHeight,
+    };
+
+    if (totalHeight <= availableBodyHeight || scale <= 0.3) {
+      break;
+    }
+    scale *= 0.91;
+  }
+
+  // Expand canvas height automatically for extra-long ayahs (e.g. 2:282) so no Quranic word ever clips
+  if (measured && measured.totalHeight > availableBodyHeight) {
+    height =
+      measured.totalHeight +
+      topPad +
+      bottomPad +
+      headerHeight +
+      footerHeight +
+      Math.round(baseUnit * 0.08);
+    canvas.height = height;
   }
 
   // 1. Background gradient & ambient glow
@@ -303,10 +453,6 @@ export async function generateVerseImage(
   ctx.fillRect(0, 0, width, height);
 
   // 2. Outer & inner decorative frame
-  const baseUnit = Math.min(width, height);
-  const frameInset = Math.round(baseUnit * 0.042);
-  const frameRadius = Math.round(baseUnit * 0.03);
-
   ctx.save();
   ctx.strokeStyle = theme.borderColor;
   ctx.lineWidth = Math.max(2, Math.round(baseUnit * 0.0025));
@@ -333,114 +479,6 @@ export async function generateVerseImage(
   );
   ctx.stroke();
   ctx.restore();
-
-  // 3. Layout regions
-  const contentPadX = Math.round(width * 0.1);
-  const maxTextWidth = width - contentPadX * 2;
-  const topPad = frameInset + Math.round(height * 0.055);
-  const bottomPad = frameInset + Math.round(height * 0.055);
-
-  const arabicFontFamily = getArabicCanvasFont(params.arabicFont, params.contentOptions.arabicScript);
-  const urduFontFamily = getUrduCanvasFont(params.urduFont);
-  const englishFontFamily = getEnglishCanvasFont();
-
-  const arabicText = params.contentOptions.includeArabic
-    ? getShareArabicText(params.payload.verse, params.contentOptions.arabicScript)
-    : "";
-  const urduText =
-    params.contentOptions.includeUrdu && params.translations.urduText
-      ? params.translations.urduText
-      : "";
-  const englishText =
-    params.contentOptions.includeEnglish && params.translations.englishText
-      ? `"${params.translations.englishText}"`
-      : "";
-
-  const headerHeight = params.contentOptions.includeReference ? Math.round(baseUnit * 0.075) : 0;
-  const footerHeight =
-    params.contentOptions.includeWatermark ||
-    (params.contentOptions.includeEnglish && !!englishText) ||
-    (params.contentOptions.includeUrdu && !!urduText)
-      ? Math.round(baseUnit * 0.06)
-      : 0;
-
-  const availableBodyHeight = height - topPad - bottomPad - headerHeight - footerHeight - Math.round(baseUnit * 0.04);
-
-  // 4. Auto-fit typography scale
-  const baseScale = baseUnit / 1080;
-  const isWideShort = width / height > 1.5;
-  const initialArabicSize = Math.round((isWideShort ? 44 : 58) * baseScale);
-  const initialUrduSize = Math.round((isWideShort ? 28 : 34) * baseScale);
-  const initialEnglishSize = Math.round((isWideShort ? 24 : 30) * baseScale);
-
-  let scale = 1;
-  let measured: {
-    arabicSize: number;
-    urduSize: number;
-    englishSize: number;
-    arabicLineHeight: number;
-    urduLineHeight: number;
-    englishLineHeight: number;
-    arabicLines: string[];
-    urduLines: string[];
-    englishLines: string[];
-    blockGap: number;
-    totalHeight: number;
-  } | null = null;
-
-  for (let attempt = 0; attempt < 18; attempt++) {
-    const arabicSize = Math.max(20, Math.round(initialArabicSize * scale));
-    const urduSize = Math.max(15, Math.round(initialUrduSize * scale));
-    const englishSize = Math.max(14, Math.round(initialEnglishSize * scale));
-
-    const arabicLineHeight = Math.round(arabicSize * 1.85);
-    const urduLineHeight = Math.round(urduSize * 1.95);
-    const englishLineHeight = Math.round(englishSize * 1.5);
-    const blockGap = Math.round(baseUnit * 0.036 * Math.max(0.65, scale));
-
-    const arabicLines = arabicText
-      ? wrapTextLines(ctx, arabicText, maxTextWidth, `${arabicSize}px ${arabicFontFamily}`, "rtl")
-      : [];
-    const urduLines = urduText
-      ? wrapTextLines(ctx, urduText, maxTextWidth, `${urduSize}px ${urduFontFamily}`, "rtl")
-      : [];
-    const englishLines = englishText
-      ? wrapTextLines(ctx, englishText, maxTextWidth, `${englishSize}px ${englishFontFamily}`, "ltr")
-      : [];
-
-    const blocks: number[] = [];
-    if (arabicLines.length) blocks.push(arabicLines.length * arabicLineHeight);
-    if (urduLines.length) blocks.push(urduLines.length * urduLineHeight);
-    if (englishLines.length) blocks.push(englishLines.length * englishLineHeight);
-
-    const dividerOverhead =
-      arabicLines.length > 0 && (urduLines.length > 0 || englishLines.length > 0)
-        ? blockGap
-        : 0;
-    const totalHeight =
-      blocks.reduce((sum, h) => sum + h, 0) +
-      Math.max(0, blocks.length - 1) * blockGap +
-      dividerOverhead;
-
-    measured = {
-      arabicSize,
-      urduSize,
-      englishSize,
-      arabicLineHeight,
-      urduLineHeight,
-      englishLineHeight,
-      arabicLines,
-      urduLines,
-      englishLines,
-      blockGap,
-      totalHeight,
-    };
-
-    if (totalHeight <= availableBodyHeight || scale <= 0.42) {
-      break;
-    }
-    scale *= 0.9;
-  }
 
   // 5. Draw Reference Pill Header
   if (params.contentOptions.includeReference) {

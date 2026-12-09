@@ -43,15 +43,21 @@ export function KhatmahProvider({ children }: { children: React.ReactNode }) {
 
   // Load from localStorage
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("naq_khatmah_plan");
-      if (saved) {
-        setPlan(JSON.parse(saved));
+    const loadPlan = () => {
+      try {
+        const saved = localStorage.getItem("naq_khatmah_plan");
+        if (saved) {
+          setPlan(JSON.parse(saved));
+        }
+      } catch (e) {
+        console.error("Failed to load Khatmah plan:", e);
       }
-    } catch (e) {
-      console.error("Failed to load Khatmah plan:", e);
-    }
+    };
+    loadPlan();
     setMounted(true);
+
+    window.addEventListener("naq:cloud-sync-applied", loadPlan);
+    return () => window.removeEventListener("naq:cloud-sync-applied", loadPlan);
   }, []);
 
   // Save to localStorage
@@ -63,6 +69,7 @@ export function KhatmahProvider({ children }: { children: React.ReactNode }) {
       } else {
         localStorage.removeItem("naq_khatmah_plan");
       }
+      window.dispatchEvent(new Event("naq:local-data-changed"));
     } catch (e) {
       console.error("Failed to persist Khatmah plan:", e);
     }

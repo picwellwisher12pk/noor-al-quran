@@ -117,8 +117,8 @@ export function MobileAudioBar() {
       <div
         className={`md:hidden fixed inset-x-0 z-30 bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] shadow-lg select-none ${
           isSurahReading
-            ? "bottom-0 pb-[env(safe-area-inset-bottom,0px)]"
-            : "bottom-[calc(56px+env(safe-area-inset-bottom,0px))]"
+            ? "bottom-0 pb-[var(--safe-bottom,0px)]"
+            : "bottom-[calc(56px+var(--safe-bottom,0px))]"
         }`}
       >
         {/* Progress Line (Ultra-Thin 2px) */}
@@ -153,7 +153,7 @@ export function MobileAudioBar() {
                 {isPlayingBismillah ? "Bismillah • " : ""}
                 Ayah {verseNum}
                 {versesCount ? ` of ${versesCount}` : ""} •{" "}
-                {isPlayingTranslation ? "🗣️ Translation Audio" : (currentReciter?.reciter_name ?? "Reciter")}
+                {currentReciter?.reciter_name ?? "Reciter"}
               </div>
             </div>
           </button>
@@ -209,15 +209,6 @@ export function MobileAudioBar() {
             >
               <ChevronUp className="h-4 w-4" />
             </button>
-
-            <button
-              type="button"
-              onClick={stopAudio}
-              aria-label="Stop audio"
-              className="p-2 rounded-xl text-[var(--muted-foreground)] hover:text-[var(--foreground)] active:scale-95 transition-all"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </div>
@@ -236,7 +227,7 @@ export function MobileAudioBar() {
           />
 
           {/* Sheet */}
-          <div className="relative w-full bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl p-5 space-y-5 z-10 pb-[env(safe-area-inset-bottom,16px)]">
+          <div className="relative w-full max-h-[88dvh] overflow-y-auto bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl p-5 space-y-5 z-10 pb-[max(1rem,var(--safe-bottom,0px))]">
             {/* Header */}
             <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
@@ -262,32 +253,6 @@ export function MobileAudioBar() {
               <div className="text-xs text-[var(--muted-foreground)]">
                 {currentReciter?.reciter_name} ({currentReciter?.style})
               </div>
-            </div>
-
-            {/* Dual Audio Mode Selector (Arabic Recitation vs Translation Audio) */}
-            <div className="flex items-center justify-center gap-2 pt-1 pb-1">
-              <button
-                type="button"
-                onClick={togglePlayPause}
-                className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                  isPlaying
-                    ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-                    : "bg-[var(--surface-card)] text-[var(--muted-foreground)] hover:text-[var(--primary)] border-[var(--border-subtle)]"
-                }`}
-              >
-                🎙️ {currentReciter?.reciter_name?.split(" ")[0] || "Arabic"}
-              </button>
-              <button
-                type="button"
-                onClick={toggleTranslationPlayPause}
-                className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                  isPlayingTranslation
-                    ? "bg-teal-600 text-white border-teal-600 shadow-xs"
-                    : "bg-[var(--surface-card)] text-[var(--muted-foreground)] hover:text-teal-600 border-[var(--border-subtle)]"
-                }`}
-              >
-                🗣️ Translation Audio
-              </button>
             </div>
 
             {/* Scrubber (Ultra-Thin 2.5px) */}

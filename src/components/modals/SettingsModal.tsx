@@ -122,6 +122,8 @@ export function SettingsModal({
     user,
     isSignedIn,
     isSyncing,
+    autoSyncEnabled,
+    setAutoSyncEnabled,
     lastSyncedAt,
     syncError,
     signInWithGoogle,
@@ -469,9 +471,9 @@ export function SettingsModal({
         </div>
       }
     >
-      <div className="flex flex-col md:flex-row gap-4 min-h-[500px] -mx-4 -mb-4 sm:-mx-6 sm:-mb-6">
+      <div className="flex flex-col md:flex-row md:min-h-[500px] -mx-4 -mb-4 sm:-mx-6 sm:-mb-6">
         {/* Left Column: Vertical Tabs Rail */}
-        <div className="w-full md:w-56 flex-none border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--surface-raised)]/40 p-2 sm:p-2.5 flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible">
+        <div className="w-full md:w-56 flex-none border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--surface-raised)]/40 p-2 sm:p-2.5 flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible no-scrollbar">
           {tabs.map((t) => {
             const Icon = t.icon;
             const isActive = activeTab === t.id;
@@ -483,7 +485,7 @@ export function SettingsModal({
                   setActiveTab(t.id);
                   setSettingsTab(t.id);
                 }}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer text-left ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer text-left ${
                   isActive
                     ? "bg-emerald-600 text-white shadow-sm font-bold scale-[1.01]"
                     : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)]"
@@ -497,7 +499,7 @@ export function SettingsModal({
         </div>
 
         {/* Right Column: Tab Content Area */}
-        <div className="flex-1 p-4 sm:p-5 overflow-y-auto max-h-[64vh] space-y-5">
+        <div className="flex-1 p-4 sm:p-5 md:overflow-y-auto md:max-h-[64vh] space-y-5">
           {/* ================= TAB 0: NAVIGATION MATRIX ================= */}
           {activeTab === "navigation" && (
             <div className="space-y-4">
@@ -623,6 +625,45 @@ export function SettingsModal({
                       </button>
                     </div>
 
+                    {/* Auto-Sync Toggle */}
+                    <label className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] cursor-pointer text-xs">
+                      <div>
+                        <div className="font-semibold text-[var(--foreground)]">
+                          {isUrdu ? "خودکار کلاؤڈ سنک (Auto-Sync)" : "Automatic Cross-Device Sync"}
+                        </div>
+                        <div className="text-[11px] text-[var(--muted-foreground)]">
+                          {isUrdu
+                            ? "تلاوت، نوٹس اور سیٹنگز میں تبدیلی کے فوراً بعد خودکار بیک اپ"
+                            : "Automatically syncs progress & settings between desktop and mobile"}
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={autoSyncEnabled}
+                        onChange={(e) => setAutoSyncEnabled(e.target.checked)}
+                        className="h-4 w-4 accent-emerald-600 rounded cursor-pointer shrink-0"
+                      />
+                    </label>
+
+                    {/* Synced Categories Summary */}
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {[
+                        isUrdu ? "ترقی و اسباق" : "Learning & XP",
+                        isUrdu ? "بُک مارکس و آخری تلاوت" : "Bookmarks & Last Read",
+                        isUrdu ? "نوٹس و تدبر" : "Notes",
+                        isUrdu ? "ختمہ و سجدہ" : "Khatmah & Sajdah",
+                        isUrdu ? "تھیم، فونٹس و سیٹنگز" : "Theme, Fonts & Settings",
+                      ].map((item) => (
+                        <span
+                          key={item}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[10px] font-semibold"
+                        >
+                          <Check className="w-3 h-3" />
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+
                     {syncError && (
                       <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 p-2 rounded-lg">
                         {syncError}
@@ -633,8 +674,8 @@ export function SettingsModal({
                   <div className="space-y-3">
                     <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
                       {isUrdu
-                        ? "اپنے سیکھنے کی رفتار، XP، اسباق اور بُک مارکس کو اپنے ذاتی گوگل ڈرائیو میں محفوظ رکھیں تاکہ کسی بھی ڈیوائس پر ڈیٹا ضائع نہ ہو۔"
-                        : "Sync your learning streak, XP, milestones, and reading bookmarks privately into your own personal Google Drive AppData folder."}
+                        ? "اپنے سیکھنے کی رفتار، XP، اسباق، بُک مارکس، نوٹس اور تمام ایپ سیٹنگز کو اپنے ذاتی گوگل ڈرائیو میں محفوظ رکھیں تاکہ ڈیسک ٹاپ اور موبائل پر ہر چیز ہم آہنگ رہے۔"
+                        : "Sync your learning streak, XP, bookmarks, notes, Khatmah plan, and all theme/font/reading settings privately to your Google Drive AppData folder across desktop and mobile."}
                     </p>
 
                     {authActionError && (

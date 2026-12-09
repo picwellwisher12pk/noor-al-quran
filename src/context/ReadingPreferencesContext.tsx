@@ -63,15 +63,21 @@ export function ReadingPreferencesProvider({ children }: { children: React.React
   const { language } = useLanguage();
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("naq_reading_prefs");
-      if (saved) {
-        setPrefs((prev) => ({ ...prev, ...JSON.parse(saved) }));
+    const loadFromStorage = () => {
+      try {
+        const saved = localStorage.getItem("naq_reading_prefs");
+        if (saved) {
+          setPrefs((prev) => ({ ...prev, ...JSON.parse(saved) }));
+        }
+      } catch (e) {
+        console.error("Failed to load reading preferences:", e);
       }
-    } catch (e) {
-      console.error("Failed to load reading preferences:", e);
-    }
+    };
+    loadFromStorage();
     setMounted(true);
+
+    window.addEventListener("naq:cloud-sync-applied", loadFromStorage);
+    return () => window.removeEventListener("naq:cloud-sync-applied", loadFromStorage);
   }, []);
 
   // React to global language changes and synchronize Quran verse display & WBW
@@ -107,6 +113,8 @@ export function ReadingPreferencesProvider({ children }: { children: React.React
     if (!mounted) return;
     try {
       localStorage.setItem("naq_reading_prefs", JSON.stringify(prefs));
+      localStorage.setItem("naq_settings_updated_at", new Date().toISOString());
+      window.dispatchEvent(new Event("naq:local-data-changed"));
     } catch (e) {
       console.error("Failed to persist reading preferences:", e);
     }

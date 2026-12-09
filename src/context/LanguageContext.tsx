@@ -62,12 +62,25 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       console.error("Failed to load global language preference:", e);
     }
     setMounted(true);
+
+    const handleCloudSync = () => {
+      try {
+        const saved = localStorage.getItem(GLOBAL_LANG_STORAGE_KEY) as AppLanguage | null;
+        if (saved === "bilingual" || saved === "urdu" || saved === "english") {
+          setLanguageState(saved);
+        }
+      } catch {}
+    };
+    window.addEventListener("naq:cloud-sync-applied", handleCloudSync);
+    return () => window.removeEventListener("naq:cloud-sync-applied", handleCloudSync);
   }, []);
 
   const setLanguage = useCallback((newLang: AppLanguage) => {
     setLanguageState(newLang);
     try {
       localStorage.setItem(GLOBAL_LANG_STORAGE_KEY, newLang);
+      localStorage.setItem("naq_settings_updated_at", new Date().toISOString());
+      window.dispatchEvent(new Event("naq:local-data-changed"));
     } catch (e) {
       console.error("Failed to persist global language preference:", e);
     }

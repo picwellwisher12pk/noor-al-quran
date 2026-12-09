@@ -24,6 +24,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useLanguage, AppLanguage } from "@/context/LanguageContext";
 import { useReadingPreferences } from "@/context/ReadingPreferencesContext";
 import { useAudio } from "@/context/AudioContext";
+import { useGoogleAuth } from "@/context/GoogleAuthContext";
 import {
   useDesktopWorkspace,
   ReadingLayoutMode,
@@ -147,6 +148,7 @@ export function SetupWizardModal({
   const [step, setStep] = useState(1);
   const [goal, setGoal] = useState<UsageGoal>("learning");
   const [reciterSearch, setReciterSearch] = useState("");
+  const [showMobilePreview, setShowMobilePreview] = useState(true);
 
   const { themeStyle, themeMode, setThemeStyle, setThemeMode } = useTheme();
   const { language, setLanguage } = useLanguage();
@@ -173,6 +175,8 @@ export function SetupWizardModal({
     setPlaybackRate,
   } = useAudio();
   const { readingMode, setReadingMode } = useDesktopWorkspace();
+  const { user, isSignedIn, isSyncing, signInWithGoogle } = useGoogleAuth();
+  const [cloudError, setCloudError] = useState<string | null>(null);
 
   const urduTranslations = useMemo(
     () => AVAILABLE_TRANSLATIONS.filter((t) => t.language === "urdu"),
@@ -196,7 +200,7 @@ export function SetupWizardModal({
   const applyGoalPreset = (selectedGoal: UsageGoal) => {
     setGoal(selectedGoal);
     if (selectedGoal === "reading") {
-      setReadingMode("mushaf");
+      setReadingMode("continuous");
       updatePreferences({
         quranStudyMode: "read",
         showWordByWord: false,
@@ -238,20 +242,21 @@ export function SetupWizardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 lg:p-5"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-5 pt-[var(--safe-top,0px)]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="setup-wizard-title"
     >
-      <div className="w-full max-w-3xl lg:max-w-[96vw] xl:max-w-[1520px] h-[94vh] max-h-[94vh] overflow-hidden rounded-3xl bg-[var(--background)] border border-[var(--card-border)] shadow-2xl flex flex-col">
+      <div className="w-full max-w-3xl lg:max-w-[96vw] xl:max-w-[1520px] h-[94dvh] sm:h-[92dvh] max-h-[94dvh] overflow-hidden rounded-t-3xl sm:rounded-3xl bg-[var(--background)] border-t sm:border border-[var(--card-border)] shadow-2xl flex flex-col">
         {/* Header & Progress */}
-        <div className="px-5 sm:px-7 pt-4 pb-3.5 border-b border-[var(--border-subtle)] space-y-3 shrink-0">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                <Sparkles className="w-3.5 h-3.5" />
+        <div className="px-4 sm:px-7 pt-3.5 sm:pt-4 pb-3 border-b border-[var(--border-subtle)] space-y-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  Quick Setup • Step {step} of {TOTAL_STEPS}
+                  Step {step}/{TOTAL_STEPS}
+                  <span className="sm:hidden"> • {STEP_LABELS[step - 1]}</span>
                 </span>
               </div>
 
@@ -281,18 +286,53 @@ export function SetupWizardModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => completeWizard(false)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
-              aria-label="Skip setup wizard"
-            >
-              <span>Skip</span>
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Mobile Live Preview Collapse Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowMobilePreview((v) => !v)}
+                className="lg:hidden px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--surface-raised)] border border-[var(--card-border)] text-[var(--foreground)] cursor-pointer"
+              >
+                {showMobilePreview ? "Hide Preview" : "Show Preview"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => completeWizard(false)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                aria-label="Skip setup wizard"
+              >
+                <span>Skip</span>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="w-full h-1.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
+          {/* Tappable Step Dots on Mobile */}
+          <div className="flex md:hidden items-center gap-1.5">
+            {STEP_LABELS.map((label, idx) => {
+              const num = idx + 1;
+              const active = step === num;
+              const done = step > num;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setStep(num)}
+                  aria-label={`Step ${num}: ${label}`}
+                  className={`h-1.5 flex-1 rounded-full transition-all cursor-pointer ${
+                    active
+                      ? "bg-emerald-600"
+                      : done
+                      ? "bg-emerald-500/45"
+                      : "bg-[var(--surface-card)]"
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block w-full h-1.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
             <div
               className="h-full bg-emerald-600 transition-all duration-300 rounded-full"
               style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
@@ -300,10 +340,17 @@ export function SetupWizardModal({
           </div>
         </div>
 
+        {/* Mobile Pinned Compact Live Preview (always visible while tweaking fonts/theme/layout) */}
+        {showMobilePreview && (
+          <div className="lg:hidden shrink-0 px-3 pt-2.5 pb-2 bg-[var(--surface-raised)]/50 border-b border-[var(--border-subtle)] max-h-[30dvh] overflow-y-auto">
+            <SetupWizardPreview compactMobile />
+          </div>
+        )}
+
         {/* Main Body: 2-Column Split on Desktop (Controls Left + Persistent Live Preview Right) */}
         <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 overflow-y-auto lg:overflow-hidden">
           {/* Left Column: Wizard Step Controls */}
-          <div className="lg:col-span-7 p-5 sm:p-7 lg:overflow-y-auto space-y-5">
+          <div className="lg:col-span-7 p-4 sm:p-7 lg:overflow-y-auto space-y-5">
             {/* STEP 1: USAGE GOAL & LAYOUT */}
             {step === 1 && (
               <div className="space-y-4">
@@ -315,8 +362,44 @@ export function SetupWizardModal({
                     Welcome to Noor-ul-Quran
                   </h2>
                   <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
-                    Tell us how you prefer to read and learn—watch the live preview on the right update instantly.
+                    Tell us how you prefer to read and learn—your live preview updates instantly.
                   </p>
+                </div>
+
+                {/* Cross-device Google Restore / Connect Banner */}
+                <div className="p-3 rounded-2xl bg-[var(--surface-raised)] border border-[var(--card-border)] flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[var(--foreground)]">
+                      {isSignedIn && user
+                        ? `Synced with ${user.email}`
+                        : "Sync with Google Across Devices"}
+                    </div>
+                    <div className="text-[11px] text-[var(--muted-foreground)]">
+                      {isSignedIn
+                        ? "Your progress, bookmarks, notes, and settings are synced."
+                        : "Restore your progress & settings from desktop or keep devices in sync."}
+                    </div>
+                    {cloudError && (
+                      <div className="text-[11px] text-rose-500 mt-1">{cloudError}</div>
+                    )}
+                  </div>
+                  {!isSignedIn && (
+                    <button
+                      type="button"
+                      disabled={isSyncing}
+                      onClick={async () => {
+                        setCloudError(null);
+                        try {
+                          await signInWithGoogle();
+                        } catch (err: any) {
+                          setCloudError(err?.message || "Could not connect Google");
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSyncing ? "Syncing..." : "Connect Google"}
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -334,7 +417,7 @@ export function SetupWizardModal({
                       {
                         id: "reading" as const,
                         title: "Clean Daily Reading",
-                        desc: "Distraction-free Mushaf layout with translation and smooth auto-scroll.",
+                        desc: "Clean verse cards with translation and smooth auto-scroll.",
                         icon: BookOpen,
                       },
                       {
@@ -390,15 +473,14 @@ export function SetupWizardModal({
                     <LayoutTemplate className="w-3.5 h-3.5" />
                     <span>Reader Layout Style</span>
                   </p>
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5">
                     {(
                       [
-                        { id: "continuous" as ReadingLayoutMode, label: "Standard", desc: "Spacious verse cards" },
-                        { id: "compact" as ReadingLayoutMode, label: "Compact", desc: "Dense list view" },
-                        { id: "mushaf" as ReadingLayoutMode, label: "Mushaf", desc: "Book-style Arabic" },
+                        { id: "continuous" as ReadingLayoutMode, label: "Standard Cards", desc: "Spacious verse cards with clear spacing" },
+                        { id: "compact" as ReadingLayoutMode, label: "Compact Stream", desc: "Dense list view for faster scrolling" },
                       ]
                     ).map((lay) => {
-                      const active = readingMode === lay.id;
+                      const active = readingMode === lay.id || (lay.id === "continuous" && readingMode === "mushaf");
                       return (
                         <button
                           key={lay.id}
@@ -1045,14 +1127,14 @@ export function SetupWizardModal({
             )}
           </div>
 
-          {/* Right Column: Persistent Live Preview */}
-          <div className="lg:col-span-5 p-4 sm:p-5 lg:p-6 bg-[var(--surface-raised)]/40 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] lg:overflow-hidden flex flex-col min-h-[340px] lg:min-h-0">
+          {/* Right Column: Persistent Live Preview (Desktop only; mobile uses pinned top preview) */}
+          <div className="hidden lg:flex lg:col-span-5 p-6 bg-[var(--surface-raised)]/40 border-l border-[var(--border-subtle)] overflow-hidden flex-col min-h-0">
             <SetupWizardPreview />
           </div>
         </div>
 
         {/* Footer Navigation */}
-        <div className="px-5 sm:px-7 py-3.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-7 py-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3 shrink-0 pb-[max(0.75rem,var(--safe-bottom,0px))]">
           <button
             type="button"
             onClick={() => setStep((s) => Math.max(1, s - 1))}

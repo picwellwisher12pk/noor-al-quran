@@ -21,6 +21,16 @@ export interface GoogleDriveUser {
   avatarUrl?: string;
 }
 
+export interface CloudSettingsPayload {
+  updatedAt: string;
+  readingPrefs?: Record<string, unknown>;
+  themeStyle?: string;
+  themeMode?: string;
+  globalLanguage?: string;
+  readingMode?: string;
+  setupWizardCompleted?: boolean;
+}
+
 export interface CloudBackupPayload {
   version: number;
   updatedAt: string;
@@ -40,14 +50,13 @@ export interface CloudBackupPayload {
     langPreference?: string;
     learnerProfile?: any;
   };
-  readingActivity?: {
-    currentStreak?: number;
-    totalVersesRead?: number;
-    sessions?: any[];
-  };
+  readingActivity?: Record<string, any>;
   bookmarks?: any[];
   lastRead?: any;
   notes?: QuranNote[];
+  khatmahPlan?: any;
+  sajdahPerformed?: Record<string, boolean>;
+  settings?: CloudSettingsPayload;
 }
 
 const BACKUP_FILENAME = "noor_al_quran_backup.json";
@@ -61,6 +70,18 @@ export const STORAGE_KEY_TOKEN_EXPIRY = "naq_gdrive_token_expiry";
 export const STORAGE_KEY_USER = "naq_gdrive_user_profile";
 export const STORAGE_KEY_LAST_SYNCED = "naq_gdrive_last_synced";
 export const STORAGE_KEY_CLIENT_ID = "naq_gdrive_client_id";
+export const STORAGE_KEY_AUTO_SYNC = "naq_gdrive_auto_sync";
+export const STORAGE_KEY_SETTINGS_UPDATED_AT = "naq_settings_updated_at";
+export const CLOUD_SYNC_APPLIED_EVENT = "naq:cloud-sync-applied";
+export const LOCAL_DATA_CHANGED_EVENT = "naq:local-data-changed";
+
+export function markLocalSettingsUpdated(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY_SETTINGS_UPDATED_AT, new Date().toISOString());
+    window.dispatchEvent(new Event(LOCAL_DATA_CHANGED_EVENT));
+  } catch {}
+}
 
 /**
  * Returns the effective Google Client ID (from environment or user-customized setting).
@@ -117,6 +138,17 @@ export async function fetchGoogleProfile(accessToken: string): Promise<GoogleDri
   };
 }
 
+async function parseDriveApiError(res: Response, fallbackLabel: string): Promise<string> {
+  try {
+    const body = await res.json();
+    const msg = body?.error?.message;
+    if (typeof msg === "string" && msg.trim()) {
+      return `${fallbackLabel} (${res.status}): ${msg}`;
+    }
+  } catch {}
+  return `${fallbackLabel} (${res.status})`;
+}
+
 /**
  * Finds the backup file in the Google Drive appDataFolder.
  */
@@ -132,7 +164,7 @@ export async function findDriveBackupFileId(accessToken: string): Promise<string
     if (res.status === 401) {
       throw new Error("AUTH_EXPIRED");
     }
-    throw new Error(`Drive file search failed (${res.status})`);
+    throw new Error(await parseDriveApiError(res, "Drive file search failed"));
   }
 
   const data = await res.json();
@@ -254,8 +286,95 @@ export function reconcileProgress(
     }
   }
 
+  // Merge reading activity records by YYYY-MM-DD date key
+  const mergedActivity: Record<string, any> = {};
+  const isDateRecordMap = (obj: any) =>
+    obj && typeof obj === "object" && !Array.isArray(obj) && !("sessions" in obj);
+
+  if (isDateRecordMap(cloudState.readingActivity)) {
+    for (const [dateKey, rec] of Object.entries(cloudState.readingActivity as Record<string, any>)) {
+      if (rec && typeof rec === "object") mergedActivity[dateKey] = rec;
+    }
+  }
+  if (isDateRecordMap(localState.readingActivity)) {
+    for (const [dateKey, localRec] of Object.entries(localState.readingActivity as Record<string, any>)) {
+      const cloudRec = mergedActivity[dateKey];
+      if (!cloudRec) {
+        mergedActivity[dateKey] = localRec;
+      } else {
+        const versesSet = new Set<string>([
+          ...(Array.isArray(cloudRec.verses) ? cloudRec.verses : []),
+          ...(Array.isArray(localRec.verses) ? localRec.verses : []),
+        ]);
+        const chaptersSet = new Set<number>([
+          ...(Array.isArray(cloudRec.chapters) ? cloudRec.chapters : []),
+          ...(Array.isArray(localRec.chapters) ? localRec.chapters : []),
+        ]);
+        mergedActivity[dateKey] = {
+          ...cloudRec,
+          ...localRec,
+          date: dateKey,
+          verses: Array.from(versesSet),
+          chapters: Array.from(chaptersSet),
+          ayahsRead: Math.max(cloudRec.ayahsRead || 0, localRec.ayahsRead || 0, versesSet.size),
+          wordsStudied: Math.max(cloudRec.wordsStudied || 0, localRec.wordsStudied || 0),
+          minutesSpent: Math.max(cloudRec.minutesSpent || 0, localRec.minutesSpent || 0),
+          lastUpdated:
+            new Date(localRec.lastUpdated || 0).getTime() >=
+            new Date(cloudRec.lastUpdated || 0).getTime()
+              ? localRec.lastUpdated
+              : cloudRec.lastUpdated,
+        };
+      }
+    }
+  }
+
+  // Merge bookmarks by verse_key (newest created_at wins, never clobber cloud with empty [])
+  const bookmarksMap = new Map<string, any>();
+  for (const bm of cloudState.bookmarks || []) {
+    if (bm?.verse_key) bookmarksMap.set(bm.verse_key, bm);
+  }
+  for (const bm of localState.bookmarks || []) {
+    if (bm?.verse_key && !bookmarksMap.has(bm.verse_key)) {
+      bookmarksMap.set(bm.verse_key, bm);
+    }
+  }
+
+  // Pick newer lastRead by updatedAt timestamp
+  const localLastTime = new Date(localState.lastRead?.updatedAt || 0).getTime();
+  const cloudLastTime = new Date(cloudState.lastRead?.updatedAt || 0).getTime();
+  const mergedLastRead =
+    localState.lastRead && (!cloudState.lastRead || localLastTime >= cloudLastTime)
+      ? localState.lastRead
+      : cloudState.lastRead || localState.lastRead || null;
+
+  // Merge Khatmah plan (keep the plan with more progress or newer activity)
+  const localPlan = localState.khatmahPlan;
+  const cloudPlan = cloudState.khatmahPlan;
+  let mergedKhatmah = localPlan || cloudPlan || null;
+  if (localPlan && cloudPlan) {
+    mergedKhatmah =
+      (localPlan.completedAyahsCount || 0) >= (cloudPlan.completedAyahsCount || 0)
+        ? localPlan
+        : cloudPlan;
+  }
+
+  // Merge Sajdah performed flags (union of true values)
+  const mergedSajdah: Record<string, boolean> = {
+    ...(cloudState.sajdahPerformed || {}),
+    ...(localState.sajdahPerformed || {}),
+  };
+
+  // Pick newest settings & configuration snapshot
+  const localSettingsTime = new Date(localState.settings?.updatedAt || 0).getTime();
+  const cloudSettingsTime = new Date(cloudState.settings?.updatedAt || 0).getTime();
+  const mergedSettings =
+    cloudState.settings && cloudSettingsTime > localSettingsTime
+      ? cloudState.settings
+      : localState.settings || cloudState.settings;
+
   return {
-    version: 1,
+    version: 2,
     updatedAt: new Date().toISOString(),
     learningStore: {
       totalXP: Math.max(localLearn.totalXP || 0, cloudLearn.totalXP || 0),
@@ -280,22 +399,12 @@ export function reconcileProgress(
       langPreference: localLearn.langPreference || cloudLearn.langPreference || "bilingual",
       learnerProfile: localLearn.learnerProfile || cloudLearn.learnerProfile,
     },
-    readingActivity: {
-      currentStreak: Math.max(
-        localState.readingActivity?.currentStreak || 0,
-        cloudState.readingActivity?.currentStreak || 0
-      ),
-      totalVersesRead: Math.max(
-        localState.readingActivity?.totalVersesRead || 0,
-        cloudState.readingActivity?.totalVersesRead || 0
-      ),
-      sessions: [
-        ...(cloudState.readingActivity?.sessions || []),
-        ...(localState.readingActivity?.sessions || []),
-      ],
-    },
-    bookmarks: localState.bookmarks || cloudState.bookmarks || [],
-    lastRead: localState.lastRead || cloudState.lastRead || null,
+    readingActivity: mergedActivity,
+    bookmarks: Array.from(bookmarksMap.values()),
+    lastRead: mergedLastRead,
+    khatmahPlan: mergedKhatmah,
+    sajdahPerformed: mergedSajdah,
+    settings: mergedSettings,
     notes: (() => {
       const notesMap = new Map<string, QuranNote>();
       for (const n of cloudState.notes || []) {

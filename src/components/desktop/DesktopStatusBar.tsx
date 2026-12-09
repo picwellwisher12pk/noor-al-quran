@@ -61,7 +61,7 @@ export function DesktopStatusBar() {
   const reciterName = currentReciter?.reciter_name || "Mishari Rashid";
 
   return (
-    <footer className="h-7 w-full flex-none flex items-center justify-between px-3 bg-[var(--surface-sunken)] border-t border-[var(--border-subtle)] select-none z-40 text-[11px] text-[var(--muted-foreground)] font-mono">
+    <footer className="hidden md:flex h-7 w-full flex-none items-center justify-between px-3 bg-[var(--surface-sunken)] border-t border-[var(--border-subtle)] select-none z-40 text-[11px] text-[var(--muted-foreground)] font-mono">
       {/* Left: Active Reading Position */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-1.5 text-[var(--foreground)]">

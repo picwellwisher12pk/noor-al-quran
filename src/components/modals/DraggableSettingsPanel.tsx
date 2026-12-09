@@ -162,9 +162,9 @@ export function DraggableSettingsPanel({ isOpen, onClose, onOpenFullSettings }: 
       >
         {/* Container with Frosted Glass Styling */}
         <div
-          className={`bg-[var(--surface-raised)]/95 backdrop-blur-md border border-[var(--card-border)] shadow-2xl overflow-hidden flex flex-col max-h-[85vh] ${
+          className={`bg-[var(--surface-raised)]/95 backdrop-blur-md border border-[var(--card-border)] shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] ${
             isMobile
-              ? "rounded-t-3xl border-b-0 pb-[env(safe-area-inset-bottom,0px)]"
+              ? "rounded-t-3xl border-b-0 pb-[var(--safe-bottom,0px)]"
               : "rounded-2xl"
           }`}
         >

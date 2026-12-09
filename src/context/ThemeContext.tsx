@@ -87,31 +87,37 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [resolvedMode, setResolvedMode] = useState<ResolvedMode>("dark");
   const [mounted, setMounted] = useState(false);
 
-  // ── Initialise from localStorage (runs once on mount) ──────────────
+  // ── Initialise from localStorage (runs once on mount + on cloud sync) ─
   useEffect(() => {
-    try {
-      const savedStyle = localStorage.getItem(
-        "naq_theme_style",
-      ) as ThemeStyle | null;
-      const savedMode = localStorage.getItem(
-        "naq_theme_mode",
-      ) as ThemeMode | null;
+    const loadTheme = () => {
+      try {
+        const savedStyle = localStorage.getItem(
+          "naq_theme_style",
+        ) as ThemeStyle | null;
+        const savedMode = localStorage.getItem(
+          "naq_theme_mode",
+        ) as ThemeMode | null;
 
-      const style =
-        savedStyle && VALID_STYLES.includes(savedStyle)
-          ? savedStyle
-          : "hadith";
-      // Default to "system" when no preference is stored (respects OS).
-      const mode =
-        savedMode && VALID_MODES.includes(savedMode) ? savedMode : "system";
+        const style =
+          savedStyle && VALID_STYLES.includes(savedStyle)
+            ? savedStyle
+            : "hadith";
+        // Default to "system" when no preference is stored (respects OS).
+        const mode =
+          savedMode && VALID_MODES.includes(savedMode) ? savedMode : "system";
 
-      setThemeStyleRaw(style);
-      setThemeModeRaw(mode);
-      setResolvedMode(resolveMode(mode));
-    } catch {
-      // localStorage unavailable – keep defaults
-    }
+        setThemeStyleRaw(style);
+        setThemeModeRaw(mode);
+        setResolvedMode(resolveMode(mode));
+      } catch {
+        // localStorage unavailable – keep defaults
+      }
+    };
+    loadTheme();
     setMounted(true);
+
+    window.addEventListener("naq:cloud-sync-applied", loadTheme);
+    return () => window.removeEventListener("naq:cloud-sync-applied", loadTheme);
   }, []);
 
   // ── Listen for OS theme changes when in "system" mode ──────────────
@@ -148,11 +154,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // ── Setters ────────────────────────────────────────────────────────
   const setThemeStyle = useCallback((style: ThemeStyle) => {
     setThemeStyleRaw(style);
+    try {
+      localStorage.setItem("naq_settings_updated_at", new Date().toISOString());
+      window.dispatchEvent(new Event("naq:local-data-changed"));
+    } catch {}
   }, []);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeRaw(mode);
     setResolvedMode(resolveMode(mode));
+    try {
+      localStorage.setItem("naq_settings_updated_at", new Date().toISOString());
+      window.dispatchEvent(new Event("naq:local-data-changed"));
+    } catch {}
   }, []);
 
   const toggleThemeMode = useCallback(() => {

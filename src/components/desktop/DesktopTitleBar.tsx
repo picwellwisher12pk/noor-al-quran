@@ -114,8 +114,7 @@ export function DesktopTitleBar() {
 
   return (
     <header
-      className="h-10 w-full flex-none flex items-center justify-between px-3 bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] select-none z-[9999] relative isolate text-xs"
-      data-tauri-drag-region
+      className="hidden md:flex h-10 w-full flex-none items-center justify-between px-3 bg-[var(--surface-raised)] border-b border-[var(--border-subtle)] select-none z-40 relative isolate text-xs"
       onDoubleClick={isTauri ? handleWindowMaximize : undefined}
     >
       {/* Left: Window controls (macOS Tauri) & App Branding */}

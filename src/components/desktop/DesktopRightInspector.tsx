@@ -317,7 +317,7 @@ export function DesktopRightInspector() {
     <>
       <aside
         style={{ width: `${Math.max(320, inspectorWidth || 400)}px` }}
-        className={`relative h-full flex-none flex flex-col bg-[var(--surface-raised)] border-l border-[var(--border-subtle)] select-none z-30 overflow-hidden shadow-2xl ${isDragging ? "transition-none select-none" : "transition-[width] duration-150 ease-out"
+        className={`hidden md:flex relative h-full flex-none flex-col bg-[var(--surface-raised)] border-l border-[var(--border-subtle)] select-none z-30 overflow-hidden shadow-2xl ${isDragging ? "transition-none select-none" : "transition-[width] duration-150 ease-out"
           }`}
       >
         {/* Left Border Drag-to-Resize Handle */}

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Noor Al-Quran",
-  "version": "1.46.2",
+  "version": "1.46.8",
   "identifier": "com.nooralquran.app",
   "build": {
     "frontendDist": "../out",
@@ -14,7 +14,7 @@
       {
         "label": "main",
         "title": "Noor Al-Quran (نور القرآن) - Authentic Noble Quran Workstation",
-        "url": "index.html",
+        "url": "app",
         "width": 1366,
         "height": 860,
         "minWidth": 960,

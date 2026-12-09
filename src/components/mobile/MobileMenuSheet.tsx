@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useGoogleAuth } from "@/context/GoogleAuthContext";
 import { APP_CONFIG } from "@/config/version";
+import { AppUpdateInfo } from "@/services/updateService";
+import { OPEN_UPDATE_MODAL_EVENT } from "@/components/common/UpdateNotificationBanner";
 import {
   X,
   Download,
@@ -16,6 +19,8 @@ import {
   Mic,
   SlidersHorizontal,
   ChevronRight,
+  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 
 export function MobileMenuSheet() {
@@ -29,9 +34,26 @@ export function MobileMenuSheet() {
     setIsSearchOpen,
     setIsVerseIdentifierOpen,
     setIsLiveSettingsOpen,
+    setIsSetupWizardOpen,
+    openSettingsModal,
   } = useDesktopWorkspace();
 
   const { isUrdu } = useLanguage();
+  const { user, isSignedIn, isSyncing, signInWithGoogle, syncNow } = useGoogleAuth();
+  const [cachedUpdate, setCachedUpdate] = useState<AppUpdateInfo | null>(null);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    try {
+      const raw = localStorage.getItem("naq_cached_update_info");
+      if (raw) {
+        const parsed: AppUpdateInfo = JSON.parse(raw);
+        setCachedUpdate(parsed?.hasUpdate ? parsed : null);
+      }
+    } catch {
+      setCachedUpdate(null);
+    }
+  }, [isMobileMenuOpen]);
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -68,7 +90,7 @@ export function MobileMenuSheet() {
       />
 
       {/* Sheet Surface */}
-      <div className="relative w-full max-h-[85vh] bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl flex flex-col overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)]">
+      <div className="relative w-full max-h-[85dvh] bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl flex flex-col overflow-hidden z-10 pb-[var(--safe-bottom,0px)]">
         {/* Drag Handle */}
         <div className="pt-3 pb-1 flex items-center justify-center">
           <div className="h-1.5 w-12 rounded-full bg-[var(--border-subtle)]" />
@@ -96,6 +118,81 @@ export function MobileMenuSheet() {
 
         {/* Body */}
         <div className="p-4 space-y-4 overflow-y-auto">
+          {/* Always-Accessible Software Update Card inside Menu when an update exists */}
+          {cachedUpdate?.hasUpdate && (
+            <button
+              type="button"
+              onClick={() =>
+                openAction(() => {
+                  window.dispatchEvent(new Event(OPEN_UPDATE_MODAL_EVENT));
+                })
+              }
+              className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white border border-emerald-400/35 shadow-md flex items-center justify-between gap-3 text-left cursor-pointer active:scale-98 transition-transform"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <RefreshCw className="h-4 w-4 text-amber-300" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold flex items-center gap-1.5">
+                    <span>{isUrdu ? "نئی اپ ڈیٹ دستیاب ہے" : "New Update Ready"}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-white/20 font-mono text-[10px]">
+                      v{cachedUpdate.latestVersion}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-emerald-100/90 truncate">
+                    {isUrdu
+                      ? "انسٹال کرنے کے لیے یہاں ٹیپ کریں"
+                      : "Tap to review & install inside app"}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className={`h-4 w-4 text-white/80 shrink-0 ${isUrdu ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {/* Google Cross-Device Sync Card */}
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--foreground)] truncate">
+                {isSignedIn && user
+                  ? user.name
+                  : isUrdu
+                  ? "گوگل کلاؤڈ سنک"
+                  : "Google Cloud Sync"}
+              </div>
+              <div className="text-[11px] text-[var(--muted-foreground)] truncate">
+                {isSignedIn && user
+                  ? user.email
+                  : isUrdu
+                  ? "ڈیسک ٹاپ اور موبائل پر پیشرفت و سیٹنگز محفوظ کریں"
+                  : "Sync progress & settings across desktop & mobile"}
+              </div>
+            </div>
+            {isSignedIn ? (
+              <button
+                type="button"
+                onClick={() => syncNow()}
+                disabled={isSyncing}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+                <span>{isSyncing ? (isUrdu ? "سنک..." : "Syncing") : (isUrdu ? "سنک" : "Sync")}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  signInWithGoogle().catch(() => {
+                    openAction(() => openSettingsModal("account"));
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                <span>{isUrdu ? "منسلک کریں" : "Connect"}</span>
+              </button>
+            )}
+          </div>
+
           {/* Quick Utilities Row */}
           <div className="grid grid-cols-3 gap-2">
             <button
@@ -222,7 +319,51 @@ export function MobileMenuSheet() {
               <ChevronRight className={`h-4 w-4 text-[var(--muted-foreground)] shrink-0 ${isUrdu ? "rotate-180" : ""}`} />
             </button>
 
-            {/* 5. App Settings */}
+            {/* 5. Quick Setup Wizard */}
+            <button
+              type="button"
+              onClick={() => openAction(() => setIsSetupWizardOpen(true))}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--surface-raised)] transition-colors text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--foreground)] truncate">
+                    {isUrdu ? "فوری سیٹ اپ وزرڈ" : "Quick Setup Wizard"}
+                  </div>
+                  <div className="text-[11px] text-[var(--muted-foreground)] truncate">
+                    {isUrdu ? "تھیم، فونٹس، زبان اور قاری کو اپنی پسند کے مطابق بنائیں" : "Personalize theme, fonts, translations & reciter"}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className={`h-4 w-4 text-[var(--muted-foreground)] shrink-0 ${isUrdu ? "rotate-180" : ""}`} />
+            </button>
+
+            {/* 6. Check for App Updates */}
+            <button
+              type="button"
+              onClick={() => openAction(() => openSettingsModal("updates"))}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--surface-raised)] transition-colors text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                  <RefreshCw className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--foreground)] truncate">
+                    {isUrdu ? "ایپ اپ ڈیٹس چیک کریں" : "Check for Updates"}
+                  </div>
+                  <div className="text-[11px] text-[var(--muted-foreground)] truncate">
+                    {isUrdu ? "تازہ ترین ورژن اور فیچرز انسٹال کریں" : "Verify latest version & install updates"}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className={`h-4 w-4 text-[var(--muted-foreground)] shrink-0 ${isUrdu ? "rotate-180" : ""}`} />
+            </button>
+
+            {/* 7. App Settings */}
             <button
               type="button"
               onClick={() => openAction(() => setIsSettingsOpen(true))}

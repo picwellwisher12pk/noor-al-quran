@@ -191,7 +191,7 @@ export function MobileInspectorSheet() {
       />
 
       {/* Sheet Content */}
-      <div className="relative w-full max-h-[85vh] h-[85vh] bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl flex flex-col overflow-hidden z-10 transition-transform pb-[env(safe-area-inset-bottom,0px)]">
+      <div className="relative w-full max-h-[85dvh] h-[85dvh] bg-[var(--modal-bg)] rounded-t-3xl border-t border-[var(--card-border)] shadow-2xl flex flex-col overflow-hidden z-10 transition-transform pb-[var(--safe-bottom,0px)]">
         {/* Drag Handle */}
         <div className="pt-2 pb-0 flex items-center justify-center">
           <div className="h-1.5 w-14 rounded-full bg-[var(--muted-foreground)]/30" />

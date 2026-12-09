@@ -36,7 +36,7 @@ export function MobileBottomNav() {
     : "/app";
 
   return (
-    <nav className="w-full flex-none bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none pb-[env(safe-area-inset-bottom,0px)] shadow-lg">
+    <nav className="md:hidden w-full flex-none bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] text-[var(--foreground)] z-30 select-none pb-[var(--safe-bottom,0px)] shadow-lg">
       <div className="h-14 flex items-center justify-around px-1 w-full">
         {/* 1. Read / Surah Reader */}
         <Link

@@ -40,6 +40,12 @@
 }
 
 :root {
+  /* Cross-platform safe-area tokens (Web, iOS Notch/Dynamic Island, & Android Tauri Edge-to-Edge) */
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--native-safe-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--native-safe-right, 0px));
+
   /* Default / Hadith App Theme (Light) */
   --background: oklch(98.43% 0.0096 72.66);
   --foreground: oklch(20% 0.0364 55.89);
@@ -203,10 +209,14 @@ body {
   transition: none;
 }
 
-/* Theme transition — applied only after mount to avoid FOUC */
+/* Theme transition — scoped to shell containers to avoid 6,000+ DOM node wildcard jank */
 .theme-transition,
-.theme-transition * {
-  transition: background-color 0.2s ease, color 0.15s ease, border-color 0.15s ease !important;
+.theme-transition body,
+.theme-transition header,
+.theme-transition nav,
+.theme-transition aside,
+.theme-transition main {
+  transition: background-color 0.2s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 /* Mobile touch improvements */
@@ -306,6 +316,17 @@ a,
 }
 
 /* Custom scrollbars */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
