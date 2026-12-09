@@ -379,6 +379,52 @@ async fn save_shared_image(
   Ok(path_str)
 }
 
+#[derive(Clone, Serialize)]
+struct GoogleApiResponse {
+  status: u16,
+  body: String,
+}
+
+/// Executes Google OAuth/Drive REST calls natively via reqwest so Android/Desktop
+/// Tauri WebViews never hit CORS preflight or WebView `Failed to fetch` issues.
+#[tauri::command]
+async fn google_api_request(
+  url: String,
+  method: String,
+  access_token: String,
+  content_type: Option<String>,
+  body: Option<String>,
+) -> Result<GoogleApiResponse, String> {
+  if !url.starts_with("https://www.googleapis.com/") {
+    return Err("Blocked non-Google API URL".to_string());
+  }
+
+  let http_method = reqwest::Method::from_bytes(method.trim().to_uppercase().as_bytes())
+    .map_err(|e| format!("Invalid HTTP method: {e}"))?;
+
+  let client = reqwest::Client::builder()
+    .timeout(Duration::from_secs(30))
+    .build()
+    .map_err(|e| format!("HTTP client error: {e}"))?;
+
+  let mut req = client
+    .request(http_method, &url)
+    .bearer_auth(access_token);
+
+  if let Some(ct) = content_type {
+    req = req.header(reqwest::header::CONTENT_TYPE, ct);
+  }
+  if let Some(payload) = body {
+    req = req.body(payload);
+  }
+
+  let res = req.send().await.map_err(|e| format!("Network request failed: {e}"))?;
+  let status = res.status().as_u16();
+  let text = res.text().await.map_err(|e| format!("Failed to read response: {e}"))?;
+
+  Ok(GoogleApiResponse { status, body: text })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   #[allow(unused_mut)]
@@ -407,7 +453,8 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       download_and_install_package,
       save_shared_image,
-      start_oauth_loopback
+      start_oauth_loopback,
+      google_api_request
     ])
     .run(tauri::generate_context!())
     .expect("error while building tauri application");

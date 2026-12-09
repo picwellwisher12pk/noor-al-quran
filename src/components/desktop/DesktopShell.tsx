@@ -14,7 +14,6 @@ import { MobileInspectorSheet } from "@/components/mobile/MobileInspectorSheet";
 import { MobileAudioBar } from "@/components/mobile/MobileAudioBar";
 import { MobileMenuSheet } from "@/components/mobile/MobileMenuSheet";
 import { SettingsModal } from "@/components/modals/SettingsModal";
-import { DraggableSettingsPanel } from "@/components/modals/DraggableSettingsPanel";
 import { SearchModal } from "@/components/modals/SearchModal";
 import { DownloadManagerModal } from "@/components/modals/DownloadManagerModal";
 import { VerseIdentifierModal } from "@/components/modals/VerseIdentifierModal";
@@ -40,8 +39,6 @@ export function DesktopShell({ children }: DesktopShellProps) {
     setIsVerseIdentifierOpen,
     isSettingsOpen,
     setIsSettingsOpen,
-    isLiveSettingsOpen,
-    setIsLiveSettingsOpen,
     isDownloadManagerOpen,
     setIsDownloadManagerOpen,
     isAboutOpen,
@@ -130,20 +127,6 @@ export function DesktopShell({ children }: DesktopShellProps) {
         isOpen={isSettingsOpen}
         onClose={() => {
           setIsSettingsOpen(false);
-        }}
-        onOpenLiveSettings={() => {
-          setIsSettingsOpen(false);
-          setIsLiveSettingsOpen(true);
-        }}
-      />
-
-      {/* Floating Draggable Live Settings Panel */}
-      <DraggableSettingsPanel
-        isOpen={isLiveSettingsOpen}
-        onClose={() => setIsLiveSettingsOpen(false)}
-        onOpenFullSettings={() => {
-          setIsLiveSettingsOpen(false);
-          setIsSettingsOpen(true);
         }}
       />
 

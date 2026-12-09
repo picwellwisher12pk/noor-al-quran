@@ -445,3 +445,8 @@ a,
   display: inline-block;
   vertical-align: middle;
 }
+
+/* Global toggle to hide subtitles, subheadings & helper text for a minimal clean UI */
+html[data-ui-helpers="hidden"] .ui-helper-text {
+  display: none !important;
+}

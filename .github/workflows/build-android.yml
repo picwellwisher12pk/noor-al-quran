@@ -160,7 +160,7 @@ jobs:
           if [ -f "$MANIFEST" ]; then
             echo "[CI] Ensuring Android permissions in $MANIFEST..."
             if ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
-              sed -i '/<manifest/a \    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" \/>' "$MANIFEST"
+              sed -i '/<manifest/a \    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" \/>' "$MANIFEST"
               echo "[CI] Injected RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, INTERNET, and REQUEST_INSTALL_PACKAGES permissions."
             else
               if ! grep -q "android.permission.REQUEST_INSTALL_PACKAGES" "$MANIFEST"; then
@@ -321,6 +321,79 @@ jobs:
             fun consumePendingOAuthCallback(): String {
               return (activity as? MainActivity)?.consumePendingOAuthCallback() ?: ""
             }
+
+            @JavascriptInterface
+            fun httpRequestAsync(
+              requestId: String,
+              urlStr: String,
+              method: String,
+              accessToken: String,
+              contentType: String,
+              body: String
+            ) {
+              Thread {
+                val result = JSONObject()
+                result.put("id", requestId)
+                try {
+                  if (!urlStr.startsWith("https://www.googleapis.com/")) {
+                    result.put("status", 0)
+                    result.put("error", "Blocked non-Google API URL")
+                  } else {
+                    val retryDelays = longArrayOf(0L, 400L, 800L, 1400L)
+                    var lastError: Exception? = null
+                    var completed = false
+
+                    for (delayMs in retryDelays) {
+                      if (delayMs > 0L) {
+                        try { Thread.sleep(delayMs) } catch (_: InterruptedException) {}
+                      }
+                      try {
+                        val url = java.net.URL(urlStr)
+                        val cm = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                        val activeNet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) cm?.activeNetwork else null
+                        val rawConn = if (activeNet != null) activeNet.openConnection(url) else url.openConnection()
+                        val conn = (rawConn as java.net.HttpURLConnection).apply {
+                          requestMethod = method.uppercase()
+                          connectTimeout = 20000
+                          readTimeout = 30000
+                          setRequestProperty("Authorization", "Bearer $accessToken")
+                          if (contentType.isNotBlank()) {
+                            setRequestProperty("Content-Type", contentType)
+                          }
+                          if (body.isNotEmpty() && (requestMethod == "POST" || requestMethod == "PATCH" || requestMethod == "PUT")) {
+                            doOutput = true
+                            outputStream.use { os ->
+                              os.write(body.toByteArray(Charsets.UTF_8))
+                            }
+                          }
+                        }
+                        val code = conn.responseCode
+                        val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+                        val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                        conn.disconnect()
+                        result.put("status", code)
+                        result.put("body", text)
+                        completed = true
+                        break
+                      } catch (e: java.net.UnknownHostException) {
+                        lastError = e
+                      } catch (e: java.net.ConnectException) {
+                        lastError = e
+                      }
+                    }
+
+                    if (!completed) {
+                      result.put("status", 0)
+                      result.put("error", lastError?.message ?: "Network error")
+                    }
+                  }
+                } catch (e: Exception) {
+                  result.put("status", 0)
+                  result.put("error", e.message ?: e.javaClass.simpleName)
+                }
+                (activity as? MainActivity)?.dispatchAndroidHttpResult(result.toString())
+              }.start()
+            }
           }
 
           class MainActivity : TauriActivity() {
@@ -370,6 +443,17 @@ jobs:
               val value = pendingOAuthCallbackJson ?: ""
               pendingOAuthCallbackJson = null
               return value
+            }
+
+            fun dispatchAndroidHttpResult(jsonStr: String) {
+              val webView = findWebView(window.decorView) ?: return
+              val escaped = JSONObject.quote(jsonStr)
+              webView.post {
+                webView.evaluateJavascript(
+                  "window.dispatchEvent(new CustomEvent('naq:android-http', { detail: JSON.parse($escaped) }));",
+                  null
+                )
+              }
             }
 
             private fun findWebView(view: android.view.View?): WebView? {

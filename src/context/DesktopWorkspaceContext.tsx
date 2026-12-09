@@ -19,7 +19,6 @@ export type SettingsModalTab =
   | "audio"
   | "notes"
   | "shortcuts"
-  | "live"
   | "storage"
   | "updates"
   | "about";
@@ -78,8 +77,6 @@ interface DesktopWorkspaceContextType {
   settingsTab: SettingsModalTab;
   setSettingsTab: (tab: SettingsModalTab) => void;
   openSettingsModal: (tab?: SettingsModalTab) => void;
-  isLiveSettingsOpen: boolean;
-  setIsLiveSettingsOpen: (open: boolean) => void;
   isDownloadManagerOpen: boolean;
   setIsDownloadManagerOpen: (open: boolean) => void;
   isAboutOpen: boolean;
@@ -123,7 +120,6 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
   const [isVerseIdentifierOpen, setIsVerseIdentifierOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>("theme");
-  const [isLiveSettingsOpen, setIsLiveSettingsOpen] = useState(false);
   const [isDownloadManagerOpen, setIsDownloadManagerOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
@@ -392,8 +388,6 @@ export function DesktopWorkspaceProvider({ children }: { children: React.ReactNo
         settingsTab,
         setSettingsTab,
         openSettingsModal,
-        isLiveSettingsOpen,
-        setIsLiveSettingsOpen,
         isDownloadManagerOpen,
         setIsDownloadManagerOpen,
         isAboutOpen,

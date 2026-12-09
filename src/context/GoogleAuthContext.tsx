@@ -216,6 +216,7 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
         }
 
         // Apply reconciled bookmarks, reading activity, notes, Khatmah, Sajdah, and Settings
+        // (Verse Identifier AI API keys remain strictly device-local)
         try {
           if (reconciled.bookmarks) {
             localStorage.setItem("naq_bookmarks", JSON.stringify(reconciled.bookmarks));

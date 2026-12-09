@@ -122,14 +122,132 @@ export function loadGsiScript(): Promise<void> {
 /**
  * Fetches the user profile info from Google's userinfo endpoint using the access token.
  */
-export async function fetchGoogleProfile(accessToken: string): Promise<GoogleDriveUser> {
-  const res = await fetch(USERINFO_ENDPOINT, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+interface GoogleFetchResult {
+  ok: boolean;
+  status: number;
+  text: string;
+}
+
+async function androidBridgeFetch(
+  url: string,
+  accessToken: string,
+  options?: { method?: string; contentType?: string; body?: string }
+): Promise<GoogleFetchResult> {
+  const bridge = (window as any).__NAQ_ANDROID__;
+  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  return new Promise<GoogleFetchResult>((resolve, reject) => {
+    let settled = false;
+    const timeoutId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener("naq:android-http", onResult as EventListener);
+      reject(new Error("Google API request timed out on Android"));
+    }, 35_000);
+
+    const onResult = (ev: CustomEvent<{ id: string; status: number; body?: string; error?: string }>) => {
+      const detail = ev.detail;
+      if (!detail || detail.id !== requestId || settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      window.removeEventListener("naq:android-http", onResult as EventListener);
+      if (detail.error) {
+        reject(new Error(detail.error));
+        return;
+      }
+      resolve({
+        ok: detail.status >= 200 && detail.status < 300,
+        status: detail.status,
+        text: detail.body || "",
+      });
+    };
+
+    window.addEventListener("naq:android-http", onResult as EventListener);
+    try {
+      bridge.httpRequestAsync(
+        requestId,
+        url,
+        options?.method ?? "GET",
+        accessToken,
+        options?.contentType ?? "",
+        options?.body ?? ""
+      );
+    } catch (err: any) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeoutId);
+        window.removeEventListener("naq:android-http", onResult as EventListener);
+        reject(new Error(err?.message || "Android HTTP bridge failed"));
+      }
+    }
   });
-  if (!res.ok) {
-    throw new Error(`Failed to fetch Google profile (status ${res.status})`);
+}
+
+async function googleFetch(
+  url: string,
+  accessToken: string,
+  options?: { method?: string; contentType?: string; body?: string }
+): Promise<GoogleFetchResult> {
+  const win = typeof window !== "undefined" ? (window as any) : null;
+  if (win?.__NAQ_ANDROID__?.httpRequestAsync) {
+    return androidBridgeFetch(url, accessToken, options);
   }
-  const data = await res.json();
+  const isTauri = Boolean(win?.__TAURI_INTERNALS__);
+  if (isTauri) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try {
+      const res = await invoke<{ status: number; body: string }>("google_api_request", {
+        url,
+        method: options?.method ?? "GET",
+        accessToken,
+        contentType: options?.contentType ?? null,
+        body: options?.body ?? null,
+      });
+      return {
+        ok: res.status >= 200 && res.status < 300,
+        status: res.status,
+        text: res.body,
+      };
+    } catch (err: any) {
+      throw new Error(typeof err === "string" ? err : err?.message || "Tauri Google API request failed");
+    }
+  }
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+  };
+  if (options?.contentType) {
+    headers["Content-Type"] = options.contentType;
+  }
+  const res = await fetch(url, {
+    method: options?.method ?? "GET",
+    headers,
+    body: options?.body,
+  });
+  return {
+    ok: res.ok,
+    status: res.status,
+    text: await res.text(),
+  };
+}
+
+function parseGoogleJson<T = any>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchGoogleProfile(accessToken: string): Promise<GoogleDriveUser> {
+  const res = await googleFetch(USERINFO_ENDPOINT, accessToken);
+  if (!res.ok) {
+    throw new Error(parseDriveApiErrorText(res.status, res.text, "Failed to fetch Google profile"));
+  }
+  const data = parseGoogleJson<any>(res.text);
+  if (!data) {
+    throw new Error("Invalid Google profile response");
+  }
   return {
     id: data.sub || data.id,
     name: data.name || "Quran Learner",
@@ -138,15 +256,13 @@ export async function fetchGoogleProfile(accessToken: string): Promise<GoogleDri
   };
 }
 
-async function parseDriveApiError(res: Response, fallbackLabel: string): Promise<string> {
-  try {
-    const body = await res.json();
-    const msg = body?.error?.message;
-    if (typeof msg === "string" && msg.trim()) {
-      return `${fallbackLabel} (${res.status}): ${msg}`;
-    }
-  } catch {}
-  return `${fallbackLabel} (${res.status})`;
+function parseDriveApiErrorText(status: number, bodyText: string, fallbackLabel: string): string {
+  const parsed = parseGoogleJson<any>(bodyText);
+  const msg = parsed?.error?.message;
+  if (typeof msg === "string" && msg.trim()) {
+    return `${fallbackLabel} (${status}): ${msg}`;
+  }
+  return `${fallbackLabel} (${status})`;
 }
 
 /**
@@ -156,19 +272,17 @@ export async function findDriveBackupFileId(accessToken: string): Promise<string
   const q = encodeURIComponent(`name = '${BACKUP_FILENAME}' and trashed = false`);
   const url = `${DRIVE_API_FILES}?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)`;
 
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await googleFetch(url, accessToken);
 
   if (!res.ok) {
     if (res.status === 401) {
       throw new Error("AUTH_EXPIRED");
     }
-    throw new Error(await parseDriveApiError(res, "Drive file search failed"));
+    throw new Error(parseDriveApiErrorText(res.status, res.text, "Drive file search failed"));
   }
 
-  const data = await res.json();
-  const file = data.files && data.files[0];
+  const data = parseGoogleJson<any>(res.text);
+  const file = data?.files && data.files[0];
   return file ? file.id : null;
 }
 
@@ -180,15 +294,17 @@ export async function downloadCloudBackup(accessToken: string): Promise<CloudBac
   if (!fileId) return null;
 
   const url = `${DRIVE_API_FILES}/${fileId}?alt=media`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await googleFetch(url, accessToken);
 
   if (!res.ok) {
-    throw new Error(`Failed to download backup file (${res.status})`);
+    throw new Error(parseDriveApiErrorText(res.status, res.text, "Failed to download backup file"));
   }
 
-  return (await res.json()) as CloudBackupPayload;
+  const parsed = parseGoogleJson<CloudBackupPayload>(res.text);
+  if (!parsed) {
+    throw new Error("Invalid cloud backup JSON");
+  }
+  return parsed;
 }
 
 /**
@@ -220,21 +336,18 @@ export async function uploadCloudBackup(
     ? `${DRIVE_API_UPLOAD}/${existingFileId}?uploadType=multipart`
     : `${DRIVE_API_UPLOAD}?uploadType=multipart`;
 
-  const res = await fetch(url, {
+  const res = await googleFetch(url, accessToken, {
     method: existingFileId ? "PATCH" : "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": `multipart/related; boundary=${boundary}`,
-    },
+    contentType: `multipart/related; boundary=${boundary}`,
     body: multipartRequestBody,
   });
 
   if (!res.ok) {
-    throw new Error(`Failed to upload backup to Google Drive (${res.status})`);
+    throw new Error(parseDriveApiErrorText(res.status, res.text, "Failed to upload backup to Google Drive"));
   }
 
-  const result = await res.json();
-  return result.id;
+  const result = parseGoogleJson<any>(res.text);
+  return result?.id || "";
 }
 
 /**

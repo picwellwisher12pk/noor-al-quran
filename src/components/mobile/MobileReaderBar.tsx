@@ -43,7 +43,7 @@ export function MobileReaderBar({
   const {
     setIsMobileSurahDrawerOpen,
     setIsMobileMenuOpen,
-    setIsLiveSettingsOpen,
+    openSettingsModal,
   } = useDesktopWorkspace();
 
   const [isJumpOpen, setIsJumpOpen] = useState(false);
@@ -174,10 +174,10 @@ export function MobileReaderBar({
                 )}
               </button>
 
-              {/* Quick Display / Font Size Settings */}
+              {/* Display & Font Size Settings */}
               <button
                 type="button"
-                onClick={() => setIsLiveSettingsOpen(true)}
+                onClick={() => openSettingsModal("typography")}
                 aria-label="Quick display settings"
                 className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95"
                 title={isUrdu ? "فونٹ اور ڈسپلے ترتیبات" : "Font & Display Settings"}

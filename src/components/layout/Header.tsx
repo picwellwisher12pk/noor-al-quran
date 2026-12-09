@@ -11,7 +11,6 @@ import { SearchModal } from "@/components/modals/SearchModal";
 import { BookmarksModal } from "@/components/modals/BookmarksModal";
 import { VerseIdentifierModal } from "@/components/modals/VerseIdentifierModal";
 import { SettingsModal } from "@/components/modals/SettingsModal";
-import { DraggableSettingsPanel } from "@/components/modals/DraggableSettingsPanel";
 import { KhatmahModal } from "@/components/modals/KhatmahModal";
 import {
   BookOpen,
@@ -39,7 +38,6 @@ export function Header() {
   const [isVerseIdentifierOpen, setIsVerseIdentifierOpen] = useState(false);
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isLiveSettingsOpen, setIsLiveSettingsOpen] = useState(false);
   const [isKhatmahOpen, setIsKhatmahOpen] = useState(false);
 
   return (
@@ -185,18 +183,6 @@ export function Header() {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        onOpenLiveSettings={() => {
-          setIsSettingsOpen(false);
-          setIsLiveSettingsOpen(true);
-        }}
-      />
-      <DraggableSettingsPanel
-        isOpen={isLiveSettingsOpen}
-        onClose={() => setIsLiveSettingsOpen(false)}
-        onOpenFullSettings={() => {
-          setIsLiveSettingsOpen(false);
-          setIsSettingsOpen(true);
-        }}
       />
       <KhatmahModal isOpen={isKhatmahOpen} onClose={() => setIsKhatmahOpen(false)} />
     </>

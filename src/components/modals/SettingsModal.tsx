@@ -65,14 +65,12 @@ import {
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenLiveSettings?: () => void;
   initialTab?: SettingsModalTab;
 }
 
 export function SettingsModal({
   isOpen,
   onClose,
-  onOpenLiveSettings,
   initialTab,
 }: SettingsModalProps) {
   const { settingsTab, setSettingsTab, readingMode, setReadingMode, setIsDownloadManagerOpen, setIsVerseIdentifierOpen, setIsSupportOpen } =
@@ -107,6 +105,7 @@ export function SettingsModal({
     toggleShowTransliteration,
     toggleShowWordByWord,
     toggleShowStopSignsHelp,
+    toggleShowUiHelperText,
     toggleAutoScroll,
     setSelectedUrduTranslationId,
     setSelectedTafsirId,
@@ -158,7 +157,7 @@ export function SettingsModal({
             : "Google Client ID is not configured in .env.local yet."
         );
       } else {
-        setAuthActionError(err.message || "Sign in failed");
+        setAuthActionError(typeof err === "string" ? err : err?.message || "Sign in failed");
       }
     }
   };
@@ -426,7 +425,6 @@ export function SettingsModal({
     { id: "audio", labelEn: "Audio & Reciters", labelUr: "تلاوت و قاری", icon: Volume2 },
     { id: "notes", labelEn: "My Notes & Reflections", labelUr: "میرے نوٹس و تدبر", icon: StickyNote },
     { id: "shortcuts", labelEn: "Shortcuts Cheat Sheet", labelUr: "شارٹ کٹس", icon: Command },
-    { id: "live", labelEn: "Live Settings Panel", labelUr: "لائیو ترتیبات", icon: Sliders },
     { id: "storage", labelEn: "Storage & Offline", labelUr: "آف لائن ڈیٹا", icon: CloudDownload },
     { id: "updates", labelEn: "Updates & Support", labelUr: "اپ ڈیٹس اور سپورٹ", icon: RefreshCw },
     { id: "about", labelEn: "About & Sadaqah Jariyah", labelUr: "تعارف و صدقہ جاریہ", icon: Info },
@@ -450,24 +448,11 @@ export function SettingsModal({
               <span className="font-bold text-sm sm:text-base text-[var(--foreground)]">
                 {isUrdu ? "نور القرآن مینو و سیٹنگز" : "Noor Al-Quran Hub & Settings"}
               </span>
-              <span className="block text-[10px] text-[var(--muted-foreground)] -mt-0.5 font-normal">
+              <span className="ui-helper-text block text-[10px] text-[var(--muted-foreground)] -mt-0.5 font-normal">
                 {isUrdu ? "کلاؤڈ بیک اپ، نیویگیشن، رسم الخط اور تفاسیر" : "Cloud Backup, Navigation, Fonts & Preferences"}
               </span>
             </div>
           </div>
-
-          {/* Quick Action: Float Live Settings on Screen */}
-          {onOpenLiveSettings && (
-            <button
-              type="button"
-              onClick={onOpenLiveSettings}
-              className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-600 hover:text-white border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-xs inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
-              title={isUrdu ? "تیرتی لائیو ترتیبات اسکرین پر کھولیں" : "Open floating live settings widget while reading"}
-            >
-              <GripHorizontal className="h-3.5 w-3.5" />
-              <span>{isUrdu ? "لائیو پینل 🪟" : "Float Live Panel 🪟"}</span>
-            </button>
-          )}
         </div>
       }
     >
@@ -929,6 +914,37 @@ export function SettingsModal({
                     <span>{isUrdu ? "کارڈز موڈ" : "Cards Mode"}</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Global Subtitles, Subheadings & Helper Text Toggle */}
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="text-xs font-bold text-[var(--foreground)]">
+                    {isUrdu ? "ذیلی عنوانات اور مددگار متن" : "Subtitles, Subheadings & Helper Text"}
+                  </div>
+                  <p className="ui-helper-text text-[11px] text-[var(--muted-foreground)] leading-snug">
+                    {isUrdu
+                      ? "بند کرنے پر پورے ایپ سے ذیلی عنوانات اور وضاحتی جملے چھپ جائیں گے"
+                      : "Turn off for a cleaner, minimal interface without subtitles or hint descriptions"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs.showUiHelperText !== false}
+                  onClick={toggleShowUiHelperText}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                    prefs.showUiHelperText !== false
+                      ? "bg-emerald-600"
+                      : "bg-[var(--card-border)]"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                      prefs.showUiHelperText !== false ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
               </div>
             </div>
           )}
@@ -1759,72 +1775,7 @@ export function SettingsModal({
             </div>
           )}
 
-          {/* ================= TAB 9: LIVE SETTINGS ================= */}
-          {activeTab === "live" && (
-            <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/15 via-[var(--surface-card)] to-teal-500/10 border border-emerald-500/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Sliders className="h-5 w-5 text-emerald-500" />
-                    <span className="font-bold text-sm text-[var(--foreground)]">
-                      {isUrdu ? "لائیو ترتیبات اور تیرتا پینل" : "Live Settings & Floating Draggable Panel"}
-                    </span>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold">
-                    Live Feedback
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
-                  {isUrdu
-                    ? "آپ ترتیبات کو تیرتے ہوئے پینل کی صورت میں اسکرین پر گھما سکتے ہیں، تاکہ قرآن مجید پڑھتے ہوئے فوری اثرات ملاحظہ کر سکیں۔"
-                    : "Open the floating Draggable Live Settings panel directly over your reading canvas to adjust font sizes, scripts, and colors in real-time while reading."}
-                </p>
-
-                {onOpenLiveSettings && (
-                  <button
-                    type="button"
-                    onClick={onOpenLiveSettings}
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer active:scale-98"
-                  >
-                    <GripHorizontal className="h-4 w-4" />
-                    <span>{isUrdu ? "تیرتا ہوا لائیو پینل کھولیں (Float on Screen)" : "Launch Floating Live Settings Panel"}</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Quick Live Steppers */}
-              <div className="p-3.5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] space-y-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] block">
-                  {isUrdu ? "فوری فونٹ اسکیلنگ بٹنز" : "Quick Font Steppers"}
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setArabicFontSize(Math.max(20, prefs.arabicFontSize - 2))}
-                    className="py-1.5 px-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-xs font-semibold"
-                  >
-                    Arabic A- ({prefs.arabicFontSize - 2}px)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setUrduFontSize(Math.max(14, prefs.urduFontSize - 1))}
-                    className="py-1.5 px-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-xs font-semibold"
-                  >
-                    Urdu U- ({prefs.urduFontSize - 1}px)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTafsirFontSize(Math.max(13, (prefs.tafsirFontSize || 18) - 1))}
-                    className="py-1.5 px-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-xs font-semibold"
-                  >
-                    Tafseer T- ({(prefs.tafsirFontSize || 18) - 1}px)
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ================= TAB 10: STORAGE & OFFLINE ================= */}
+          {/* ================= TAB 9: STORAGE & OFFLINE ================= */}
           {activeTab === "storage" && (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-[var(--surface-raised)] to-teal-500/5 border border-emerald-500/30 space-y-2.5">

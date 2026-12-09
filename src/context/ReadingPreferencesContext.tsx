@@ -20,6 +20,7 @@ interface ReadingPreferencesContextType {
   toggleShowTransliteration: () => void;
   toggleShowWordByWord: () => void;
   toggleShowStopSignsHelp: () => void;
+  toggleShowUiHelperText: () => void;
   setWbwLanguage: (lang: "english" | "urdu" | "both") => void;
   toggleAutoScroll: () => void;
   setSelectedUrduTranslationId: (id: number) => void;
@@ -45,6 +46,7 @@ const DEFAULT_PREFERENCES: ReadingPreferences = {
   showTransliteration: true,
   showWordByWord: true,
   showStopSignsHelp: true,
+  showUiHelperText: true,
   autoScroll: true,
   selectedReciterId: 7,
   selectedReciterName: "Mishari Rashid al-`Afasy",
@@ -60,6 +62,7 @@ export const ReadingPreferencesContext = createContext<ReadingPreferencesContext
 export function ReadingPreferencesProvider({ children }: { children: React.ReactNode }) {
   const [prefs, setPrefs] = useState<ReadingPreferences>(DEFAULT_PREFERENCES);
   const [mounted, setMounted] = useState(false);
+  const skipNextPersistRef = React.useRef(true);
   const { language } = useLanguage();
 
   useEffect(() => {
@@ -67,6 +70,7 @@ export function ReadingPreferencesProvider({ children }: { children: React.React
       try {
         const saved = localStorage.getItem("naq_reading_prefs");
         if (saved) {
+          skipNextPersistRef.current = true;
           setPrefs((prev) => ({ ...prev, ...JSON.parse(saved) }));
         }
       } catch (e) {
@@ -80,9 +84,21 @@ export function ReadingPreferencesProvider({ children }: { children: React.React
     return () => window.removeEventListener("naq:cloud-sync-applied", loadFromStorage);
   }, []);
 
-  // React to global language changes and synchronize Quran verse display & WBW
+  // React to global language changes (after initial mount) and synchronize Quran verse display & WBW
+  const prevLanguageRef = React.useRef(language);
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute(
+        "data-ui-helpers",
+        prefs.showUiHelperText === false ? "hidden" : "visible"
+      );
+    }
+  }, [prefs.showUiHelperText]);
+
   useEffect(() => {
     if (!mounted) return;
+    if (prevLanguageRef.current === language) return;
+    prevLanguageRef.current = language;
     if (language === "urdu") {
       setPrefs((prev) => ({
         ...prev,
@@ -110,7 +126,20 @@ export function ReadingPreferencesProvider({ children }: { children: React.React
   }, [language, mounted]);
 
   useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute(
+        "data-ui-helpers",
+        prefs.showUiHelperText === false ? "hidden" : "visible"
+      );
+    }
+  }, [prefs.showUiHelperText]);
+
+  useEffect(() => {
     if (!mounted) return;
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
     try {
       localStorage.setItem("naq_reading_prefs", JSON.stringify(prefs));
       localStorage.setItem("naq_settings_updated_at", new Date().toISOString());
@@ -237,6 +266,10 @@ export function ReadingPreferencesProvider({ children }: { children: React.React
     setPrefs((prev) => ({ ...prev, ...updates }));
   };
 
+  const toggleShowUiHelperText = () => {
+    setPrefs((prev) => ({ ...prev, showUiHelperText: prev.showUiHelperText === false }));
+  };
+
   return (
     <ReadingPreferencesContext.Provider
       value={{
@@ -255,6 +288,7 @@ export function ReadingPreferencesProvider({ children }: { children: React.React
         toggleShowTransliteration,
         toggleShowWordByWord,
         toggleShowStopSignsHelp,
+        toggleShowUiHelperText,
         setWbwLanguage,
         toggleAutoScroll,
         setSelectedUrduTranslationId,

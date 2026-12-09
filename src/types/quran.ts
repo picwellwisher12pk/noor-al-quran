@@ -193,6 +193,7 @@ export interface ReadingPreferences {
   showTransliteration: boolean;
   showWordByWord: boolean;
   showStopSignsHelp?: boolean;
+  showUiHelperText?: boolean;
   autoScroll: boolean;
   selectedReciterId: number;
   selectedReciterName: string;

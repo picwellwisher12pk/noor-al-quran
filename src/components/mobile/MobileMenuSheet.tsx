@@ -33,7 +33,6 @@ export function MobileMenuSheet() {
     setIsDownloadManagerOpen,
     setIsSearchOpen,
     setIsVerseIdentifierOpen,
-    setIsLiveSettingsOpen,
     setIsSetupWizardOpen,
     openSettingsModal,
   } = useDesktopWorkspace();
@@ -219,12 +218,12 @@ export function MobileMenuSheet() {
 
             <button
               type="button"
-              onClick={() => openAction(() => setIsLiveSettingsOpen(true))}
+              onClick={() => openAction(() => openSettingsModal("typography"))}
               className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--primary)]/40 text-[var(--foreground)] transition-all active:scale-97 cursor-pointer"
             >
               <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
               <span className="text-[11px] font-semibold">
-                {isUrdu ? "فوری ترتیبات" : "Quick Display"}
+                {isUrdu ? "فونٹ و ترتیبات" : "Display Settings"}
               </span>
             </button>
           </div>
@@ -245,7 +244,7 @@ export function MobileMenuSheet() {
                   <div className="text-sm font-semibold text-[var(--foreground)] truncate">
                     {isUrdu ? "مرکزی صفحہ اور ڈاؤنلوڈ" : "Home & Downloads Hub"}
                   </div>
-                  <div className="text-[11px] text-[var(--muted-foreground)] truncate">
+                  <div className="ui-helper-text text-[11px] text-[var(--muted-foreground)] truncate">
                     {isUrdu ? "نئے ورژن اور پلیٹ فارم ایپس" : "App releases, installers & overview"}
                   </div>
                 </div>
@@ -267,7 +266,7 @@ export function MobileMenuSheet() {
                   <div className="text-sm font-semibold text-[var(--foreground)] truncate">
                     {isUrdu ? "آف لائن آڈیو اور اسٹوریج" : "Offline Audios & Storage"}
                   </div>
-                  <div className="text-[11px] text-[var(--muted-foreground)] truncate">
+                  <div className="ui-helper-text text-[11px] text-[var(--muted-foreground)] truncate">
                     {isUrdu ? "سورتیں اور تلاوت محفوظ کریں" : "Download Surahs & recitations offline"}
                   </div>
                 </div>
