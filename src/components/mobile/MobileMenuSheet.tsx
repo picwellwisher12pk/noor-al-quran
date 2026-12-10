@@ -21,6 +21,8 @@ import {
   ChevronRight,
   Sparkles,
   RefreshCw,
+  BookHeart,
+  Repeat,
 } from "lucide-react";
 
 export function MobileMenuSheet() {
@@ -230,6 +232,50 @@ export function MobileMenuSheet() {
 
           {/* Primary Menu Items (Matching Desktop Sidebar Bottom Actions) */}
           <div className="rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+            {/* Secondary Worship Tools: Masnoon Duain */}
+            <Link
+              href="/duas"
+              onClick={closeMenu}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--surface-raised)] transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center shrink-0">
+                  <BookHeart className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--foreground)] truncate">
+                    {isUrdu ? "مسنون دعائیں" : "Masnoon Duain"}
+                  </div>
+                  <div className="ui-helper-text text-[11px] text-[var(--muted-foreground)] truncate">
+                    {isUrdu ? "قرآن و سنت کی مستند دعائیں" : "Authentic daily supplications & references"}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className={`h-4 w-4 text-[var(--muted-foreground)] shrink-0 ${isUrdu ? "rotate-180" : ""}`} />
+            </Link>
+
+            {/* Secondary Worship Tools: Tasbeeh Counter */}
+            <Link
+              href="/tasbeeh"
+              onClick={closeMenu}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--surface-raised)] transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                  <Repeat className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--foreground)] truncate">
+                    {isUrdu ? "تسبیح کاؤنٹر" : "Tasbeeh Counter"}
+                  </div>
+                  <div className="ui-helper-text text-[11px] text-[var(--muted-foreground)] truncate">
+                    {isUrdu ? "آواز اور وائبریشن کے ساتھ ذکر" : "Tap counter with tone, vibration & custom dhikr"}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className={`h-4 w-4 text-[var(--muted-foreground)] shrink-0 ${isUrdu ? "rotate-180" : ""}`} />
+            </Link>
+
             {/* 1. Home & Downloads Hub */}
             <Link
               href="/"

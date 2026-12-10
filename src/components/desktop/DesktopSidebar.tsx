@@ -28,6 +28,8 @@ import {
   Download,
   Info,
   LifeBuoy,
+  BookHeart,
+  Repeat,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -327,8 +329,34 @@ export function DesktopSidebar() {
           </div>
         )}
 
-        {/* Bottom Anchor: App Navigation & Settings */}
+        {/* Bottom Anchor: Secondary Tools & App Navigation */}
         <div className="mt-auto pt-2 flex flex-col items-center space-y-2 border-t border-[var(--border-subtle)] w-full">
+          {/* Secondary: Masnoon Duain */}
+          <Link
+            href="/duas"
+            className={`p-2 rounded-xl transition-all cursor-pointer ${
+              pathname.startsWith("/duas")
+                ? "bg-[var(--primary)] text-white shadow-sm shadow-[var(--primary)]/30"
+                : "text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:bg-[var(--surface-card)]"
+            }`}
+            title={isUrdu ? "مسنون دعائیں" : "Masnoon Duain (Supplications)"}
+          >
+            <BookHeart className="h-4 w-4" />
+          </Link>
+
+          {/* Secondary: Tasbeeh Counter */}
+          <Link
+            href="/tasbeeh"
+            className={`p-2 rounded-xl transition-all cursor-pointer ${
+              pathname.startsWith("/tasbeeh")
+                ? "bg-[var(--primary)] text-white shadow-sm shadow-[var(--primary)]/30"
+                : "text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:bg-[var(--surface-card)]"
+            }`}
+            title={isUrdu ? "تسبیح کاؤنٹر" : "Tasbeeh Counter"}
+          >
+            <Repeat className="h-4 w-4" />
+          </Link>
+
           {/* Download & Releases Hub */}
           <Link
             href="/"
