@@ -1,6 +1,6 @@
 [package]
 name = "noor-al-quran"
-version = "1.47.3"
+version = "1.47.4"
 description = "Noor Al-Quran (نور القرآن) Desktop Workstation"
 authors = ["Amir Hameed"]
 edition = "2021"

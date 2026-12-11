@@ -243,14 +243,24 @@ export async function installUpdateInApp(
   }
 
   // 2. Android (and Desktop fallback): Download directly inside the app via Rust and open native installer
+  if (!updateInfo.targetAsset) {
+    throw new Error(
+      `The ${updateInfo.detectedPlatformName} installer for v${updateInfo.latestVersion} is still building on GitHub. Please try again in a few minutes.`
+    );
+  }
+
   const { invoke } = await import("@tauri-apps/api/core");
   const { listen } = await import("@tauri-apps/api/event");
 
   const fileName =
-    updateInfo.targetAsset?.name ||
+    updateInfo.targetAsset.name ||
     (platform === "android"
       ? `Noor-Al-Quran-v${updateInfo.latestVersion}-release.apk`
-      : `Noor-Al-Quran-v${updateInfo.latestVersion}-setup`);
+      : platform === "windows"
+      ? `Noor-Al-Quran-v${updateInfo.latestVersion}-setup.exe`
+      : platform === "mac"
+      ? `Noor-Al-Quran-v${updateInfo.latestVersion}.dmg`
+      : `Noor-Al-Quran-v${updateInfo.latestVersion}.AppImage`);
 
   const unlisten = await listen<UpdateDownloadProgress>("update-download-progress", (event) => {
     onProgress?.(event.payload);

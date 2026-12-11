@@ -202,6 +202,15 @@ async fn download_and_install_package(
     Some(res) if res.status().is_success() => {
       let final_url = res.url().to_string();
       let len = res.content_length();
+      let is_html = res
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.to_ascii_lowercase().contains("text/html"))
+        .unwrap_or(false);
+      if is_html {
+        return Err("Installer is not ready yet (update URL returned a web page instead of a binary).".to_string());
+      }
       let ranges = res
         .headers()
         .get(reqwest::header::ACCEPT_RANGES)
