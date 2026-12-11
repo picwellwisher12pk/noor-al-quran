@@ -2329,7 +2329,7 @@ dependencies = [
 
 [[package]]
 name = "noor-al-quran"
-version = "1.46.12"
+version = "1.47.2"
 dependencies = [
  "log",
  "reqwest",

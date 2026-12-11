@@ -190,11 +190,180 @@ async fn download_and_install_package(
 
   let client = reqwest::Client::builder()
     .user_agent("Noor-Al-Quran-Updater/1.0")
+    .tcp_nodelay(true)
+    .pool_max_idle_per_host(8)
+    .connect_timeout(Duration::from_secs(15))
     .build()
     .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
+  // Probe final URL, Content-Length, and Accept-Ranges for parallel chunked download
+  let head_res = client.head(&url).send().await.ok();
+  let (resolved_url, head_total, supports_ranges) = match head_res {
+    Some(res) if res.status().is_success() => {
+      let final_url = res.url().to_string();
+      let len = res.content_length();
+      let ranges = res
+        .headers()
+        .get(reqwest::header::ACCEPT_RANGES)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.eq_ignore_ascii_case("bytes"))
+        .unwrap_or(false);
+      (final_url, len, ranges)
+    }
+    _ => (url.clone(), None, false),
+  };
+
+  const PARALLEL_THRESHOLD: u64 = 2 * 1024 * 1024; // 2 MB
+  const NUM_WORKERS: u64 = 4;
+
+  if supports_ranges {
+    if let Some(total) = head_total.filter(|&len| len >= PARALLEL_THRESHOLD) {
+      let _ = app.emit(
+        "update-download-progress",
+        UpdateDownloadProgress {
+          downloaded: 0,
+          total: Some(total),
+          percent: Some(0),
+        },
+      );
+
+      let file = std::fs::File::create(&dest_path)
+        .map_err(|e| format!("Failed to create update file: {e}"))?;
+      file
+        .set_len(total)
+        .map_err(|e| format!("Failed to pre-allocate update file: {e}"))?;
+
+      let shared_file = std::sync::Arc::new(std::sync::Mutex::new(file));
+      let downloaded = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+      let last_emit_ms = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+      let started_at = Instant::now();
+
+      let chunk_size = total.div_ceil(NUM_WORKERS);
+      let mut handles = Vec::with_capacity(NUM_WORKERS as usize);
+
+      for i in 0..NUM_WORKERS {
+        let start = i * chunk_size;
+        if start >= total {
+          break;
+        }
+        let end = ((i + 1) * chunk_size - 1).min(total - 1);
+
+        let worker_client = client.clone();
+        let worker_url = resolved_url.clone();
+        let worker_file = std::sync::Arc::clone(&shared_file);
+        let worker_downloaded = std::sync::Arc::clone(&downloaded);
+        let worker_last_emit = std::sync::Arc::clone(&last_emit_ms);
+        let worker_app = app.clone();
+
+        handles.push(tauri::async_runtime::spawn(async move {
+          use std::io::Seek;
+
+          let range_header = format!("bytes={start}-{end}");
+          let mut resp = worker_client
+            .get(&worker_url)
+            .header(reqwest::header::RANGE, range_header)
+            .send()
+            .await
+            .map_err(|e| format!("Parallel chunk download failed: {e}"))?;
+
+          if !resp.status().is_success() {
+            return Err(format!("Update server returned HTTP {}", resp.status()));
+          }
+
+          let mut write_offset = start;
+          let mut buf: Vec<u8> = Vec::with_capacity(256 * 1024);
+
+          while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|e| format!("Download interrupted: {e}"))?
+          {
+            buf.extend_from_slice(&chunk);
+            let chunk_len = chunk.len() as u64;
+            let total_dl = worker_downloaded.fetch_add(chunk_len, std::sync::atomic::Ordering::Relaxed) + chunk_len;
+
+            if buf.len() >= 256 * 1024 {
+              let mut guard = worker_file
+                .lock()
+                .map_err(|_| "File lock poisoned".to_string())?;
+              guard
+                .seek(std::io::SeekFrom::Start(write_offset))
+                .map_err(|e| format!("Failed to seek update file: {e}"))?;
+              guard
+                .write_all(&buf)
+                .map_err(|e| format!("Failed to write update file: {e}"))?;
+              write_offset += buf.len() as u64;
+              buf.clear();
+            }
+
+            let elapsed_ms = started_at.elapsed().as_millis() as u64;
+            let prev_ms = worker_last_emit.load(std::sync::atomic::Ordering::Relaxed);
+            if elapsed_ms.saturating_sub(prev_ms) >= 120 || total_dl >= total {
+              worker_last_emit.store(elapsed_ms, std::sync::atomic::Ordering::Relaxed);
+              let pct = ((total_dl.saturating_mul(100)) / total.max(1)).min(100) as u8;
+              let _ = worker_app.emit(
+                "update-download-progress",
+                UpdateDownloadProgress {
+                  downloaded: total_dl,
+                  total: Some(total),
+                  percent: Some(pct),
+                },
+              );
+            }
+          }
+
+          if !buf.is_empty() {
+            let mut guard = worker_file
+              .lock()
+              .map_err(|_| "File lock poisoned".to_string())?;
+            guard
+              .seek(std::io::SeekFrom::Start(write_offset))
+              .map_err(|e| format!("Failed to seek update file: {e}"))?;
+            guard
+              .write_all(&buf)
+              .map_err(|e| format!("Failed to write update file: {e}"))?;
+          }
+
+          Ok::<(), String>(())
+        }));
+      }
+
+      for handle in handles {
+        handle
+          .await
+          .map_err(|e| format!("Download worker panicked: {e}"))??;
+      }
+
+      let mut guard = shared_file
+        .lock()
+        .map_err(|_| "File lock poisoned".to_string())?;
+      guard
+        .flush()
+        .map_err(|e| format!("Failed to finalize update file: {e}"))?;
+      drop(guard);
+
+      let _ = app.emit(
+        "update-download-progress",
+        UpdateDownloadProgress {
+          downloaded: total,
+          total: Some(total),
+          percent: Some(100),
+        },
+      );
+
+      let path_str = dest_path.to_string_lossy().to_string();
+      app
+        .opener()
+        .open_path(path_str.clone(), None::<&str>)
+        .map_err(|e| format!("Downloaded update to {path_str}, but failed to open installer: {e}"))?;
+
+      return Ok(path_str);
+    }
+  }
+
+  // Fallback: single-stream buffered download
   let mut response = client
-    .get(&url)
+    .get(&resolved_url)
     .send()
     .await
     .map_err(|e| format!("Failed to download update: {e}"))?;
@@ -216,8 +385,9 @@ async fn download_and_install_package(
     },
   );
 
-  let mut file = std::fs::File::create(&dest_path)
+  let raw_file = std::fs::File::create(&dest_path)
     .map_err(|e| format!("Failed to create update file: {e}"))?;
+  let mut file = std::io::BufWriter::with_capacity(256 * 1024, raw_file);
 
   while let Some(chunk) = response
     .chunk()

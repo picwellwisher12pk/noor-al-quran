@@ -44,8 +44,10 @@ export function UpdatePromptModal({
   const { isUrdu } = useLanguage();
   const [downloadState, setDownloadState] = useState<"idle" | "downloading" | "completed" | "error">("idle");
   const [progress, setProgress] = useState<UpdateDownloadProgress | null>(null);
+  const [downloadSpeed, setDownloadSpeed] = useState<string>("");
   const [updateResult, setUpdateResult] = useState<InAppUpdateResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const downloadStartRef = React.useRef<number>(0);
 
   if (!updateInfo) return null;
 
@@ -58,10 +60,19 @@ export function UpdatePromptModal({
   const handleStartDownload = async () => {
     setDownloadState("downloading");
     setErrorMessage("");
+    setDownloadSpeed("");
+    downloadStartRef.current = Date.now();
     setProgress({ downloaded: 0, total: targetAsset?.size, percent: 0 });
     try {
       const result = await installUpdateInApp(updateInfo, (p) => {
         setProgress(p);
+        const elapsedSec = (Date.now() - downloadStartRef.current) / 1000;
+        if (elapsedSec > 0.4 && p.downloaded > 0) {
+          const mbPerSec = p.downloaded / (1024 * 1024) / elapsedSec;
+          setDownloadSpeed(
+            mbPerSec >= 1 ? `${mbPerSec.toFixed(1)} MB/s` : `${Math.round(mbPerSec * 1024)} KB/s`
+          );
+        }
       });
       setUpdateResult(result);
       setDownloadState("completed");
@@ -221,7 +232,7 @@ export function UpdatePromptModal({
                 {progress ? formatUpdateSize(progress.downloaded) || "0.0 MB" : "0.0 MB"}
                 {progress?.total ? ` / ${formatUpdateSize(progress.total)}` : ""}
               </span>
-              <span>{isUrdu ? "براہ کرم انتظار کریں" : "Please wait"}</span>
+              <span>{downloadSpeed || (isUrdu ? "براہ کرم انتظار کریں" : "Please wait")}</span>
             </div>
           </div>
         )}
