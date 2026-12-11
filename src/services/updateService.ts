@@ -148,6 +148,31 @@ export async function checkForAppUpdates(): Promise<AppUpdateInfo> {
 }
 
 /**
+ * Reads cached update info and invalidates it automatically if the installed app
+ * version has caught up to or surpassed the cached latestVersion.
+ */
+export function getValidCachedUpdateInfo(): AppUpdateInfo | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("naq_cached_update_info");
+    if (!raw) return null;
+    const info = JSON.parse(raw) as AppUpdateInfo;
+    if (!info?.latestVersion || compareVersions(info.latestVersion, APP_CONFIG.version) <= 0) {
+      localStorage.removeItem("naq_cached_update_info");
+      localStorage.removeItem("naq_last_update_check_time");
+      return null;
+    }
+    return {
+      ...info,
+      currentVersion: APP_CONFIG.version,
+      hasUpdate: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Formats byte size into human readable string (e.g. "84.2 MB")
  */
 export function formatUpdateSize(bytes?: number): string {

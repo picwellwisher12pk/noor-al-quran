@@ -1,172 +1,175 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
+import { usePathname } from "next/navigation";
 import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
-import { useAudio } from "@/context/AudioContext";
-import { useKhatmah } from "@/context/KhatmahContext";
-import { useReadingPreferences } from "@/context/ReadingPreferencesContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { useReadingActivity } from "@/context/ReadingActivityContext";
 import { APP_CONFIG } from "@/config/version";
 import { useLearningStore } from "@/store/useLearningStore";
+import { MASNOON_DUAS } from "@/data/masnoonDuas";
 import {
-  Play,
-  Pause,
-  Volume2,
-  Calendar,
-  Layers,
-  Sparkles,
   BookOpen,
   Flame,
   Zap,
   Heart,
+  CalendarDays,
+  GraduationCap,
+  BookHeart,
+  Repeat,
+  Compass,
+  MoonStar,
 } from "lucide-react";
 
+function getFormattedHijriDate(isUrdu: boolean): string {
+  try {
+    const locale = isUrdu ? "ur-PK-u-ca-islamic-umalqura" : "en-US-u-ca-islamic-umalqura";
+    return new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date());
+  } catch {
+    return "";
+  }
+}
+
 export function DesktopStatusBar() {
+  const pathname = usePathname() || "/";
   const { chapters, activeChapterId, activeAyahNumber, setIsAboutOpen } = useDesktopWorkspace();
-  const { isPlaying, currentVerseKey, togglePlayPause, currentReciter } = useAudio();
-  const { plan, targetInfo } = useKhatmah();
-  const { prefs } = useReadingPreferences();
+  const { isUrdu } = useLanguage();
+  const { currentStreak: readingStreak } = useReadingActivity();
   const {
     totalXP,
-    barakahGems,
-    currentStreak,
-    hearts,
-    syncHearts,
+    currentStreak: learnStreak,
     getHeartCount,
   } = useLearningStore();
 
-  const [heartCountdown, setHeartCountdown] = React.useState<string>("");
-  const HEART_REGEN_INTERVAL_MS = 30 * 60 * 1000;
-
-  React.useEffect(() => {
-    syncHearts();
-    const updateCountdown = () => {
-      syncHearts();
-      if (hearts.current < hearts.max) {
-        const elapsed = Date.now() - hearts.lastRegenTimestamp;
-        const remainder = HEART_REGEN_INTERVAL_MS - (elapsed % HEART_REGEN_INTERVAL_MS);
-        const mins = Math.max(1, Math.ceil(remainder / 60000));
-        setHeartCountdown(`${mins}m`);
-      } else {
-        setHeartCountdown("");
-      }
-    };
-
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 15000);
-    return () => clearInterval(interval);
-  }, [hearts.current, hearts.lastRegenTimestamp, hearts.max, syncHearts]);
-
   const currentHearts = getHeartCount();
   const activeChapter = chapters.find((c) => c.id === activeChapterId);
-  const reciterName = currentReciter?.reciter_name || "Mishari Rashid";
+  const hijriDate = useMemo(() => getFormattedHijriDate(isUrdu), [isUrdu]);
+
+  const isReadingRoute = pathname === "/app" || pathname.startsWith("/surah");
+  const isLearnRoute = pathname.startsWith("/learn");
+  const isCalendarRoute = pathname.startsWith("/calendar");
+  const isDuasRoute = pathname.startsWith("/duas");
+  const isTasbeehRoute = pathname.startsWith("/tasbeeh");
+
+  const getLearnSectionLabel = () => {
+    if (pathname.startsWith("/learn/sirat")) return isUrdu ? "صراطِ نور روڈ میپ" : "Sirat Path Roadmap";
+    if (pathname.startsWith("/learn/flashcards")) return isUrdu ? "فلیش کارڈز مشق" : "Spaced Practice Cards";
+    if (pathname.startsWith("/learn/arcade")) return isUrdu ? "قرآنی منی گیمز" : "Quranic Mini Games";
+    if (pathname.startsWith("/learn/word-bank")) return isUrdu ? "ذخیرہ الفاظ" : "Vocabulary Explorer";
+    if (pathname.startsWith("/learn/grammar")) return isUrdu ? "قواعد و صرف" : "Grammar & Verbs Studio";
+    if (pathname.startsWith("/learn/dictionary")) return isUrdu ? "قرآنی لغت" : "Quran Dictionary";
+    return isUrdu ? "تعلیم القرآن" : "Learning Hub";
+  };
 
   return (
     <footer className="hidden md:flex h-7 w-full flex-none items-center justify-between px-3 bg-[var(--surface-sunken)] border-t border-[var(--border-subtle)] select-none z-40 text-[11px] text-[var(--muted-foreground)] font-mono">
-      {/* Left: Active Reading Position */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5 text-[var(--foreground)]">
-          <BookOpen className="h-3 w-3 text-emerald-400" />
-          <span className="font-semibold">
-            {activeChapter ? `${activeChapter.id}. ${activeChapter.name_simple}` : "Al-Fatihah"}
-          </span>
-          <span>: Ayah {activeAyahNumber || 1}</span>
-        </div>
+      {/* Left: Context-Aware Section Details */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        {isReadingRoute ? (
+          <>
+            <div className="flex items-center gap-1.5 text-[var(--foreground)] min-w-0">
+              <BookOpen className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+              <span className="font-semibold truncate">
+                {activeChapter
+                  ? `${activeChapter.id}. ${activeChapter.name_simple}`
+                  : "1. Al-Fatihah"}
+              </span>
+              <span className="shrink-0">: Ayah {activeAyahNumber || 1}</span>
+            </div>
 
-        <span className="text-[var(--border-subtle)]">|</span>
+            <span className="text-[var(--border-subtle)]">|</span>
 
-        <div className="hidden sm:flex items-center gap-2">
-          <span>{activeChapter?.revelation_place || "makkah"}</span>
-          <span>•</span>
-          <span>{activeChapter?.verses_count || 7} Verses</span>
-        </div>
-      </div>
-
-      {/* Center: Audio Quick Mini-Player */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={togglePlayPause}
-          className="flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-[var(--surface-card)] text-[var(--foreground)] hover:text-emerald-400 transition-colors"
-          title={isPlaying ? "Pause Recitation (Space)" : "Play Recitation (Space)"}
-        >
-          {isPlaying ? (
-            <Pause className="h-3 w-3 text-emerald-400" />
-          ) : (
-            <Play className="h-3 w-3" />
-          )}
-          <span className="truncate max-w-[140px] sm:max-w-[200px]">
-            {isPlaying ? `Playing: ${currentVerseKey || "Verse"}` : (reciterName || "Reciter").split(" ")[0]}
-          </span>
-        </button>
-      </div>
-
-      {/* Center-Right: Learning Gamification Economy & Heart Pool */}
-      <div className="hidden lg:flex items-center gap-2 text-[10px]">
-        {/* Streak */}
-        <span
-          className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors ${
-            currentStreak > 0
-              ? "text-amber-400 bg-amber-500/10 border border-amber-500/20"
-              : "text-[var(--muted-foreground)]"
-          }`}
-          title="Daily Istiqamah Streak (Active Days)"
-        >
-          <Flame className="h-3 w-3 text-amber-400" />
-          <span>{currentStreak}d</span>
-        </span>
-
-        {/* XP */}
-        <span
-          className="flex items-center gap-1 px-1.5 py-0.5 rounded text-purple-400 bg-purple-500/10 border border-purple-500/20"
-          title="Total Experience Points"
-        >
-          <Zap className="h-3 w-3 text-purple-400" />
-          <span>{totalXP.toLocaleString()} XP</span>
-        </span>
-
-        {/* Gems */}
-        <span
-          className="flex items-center gap-1 px-1.5 py-0.5 rounded text-blue-400 bg-blue-500/10 border border-blue-500/20"
-          title="Barakah Gems"
-        >
-          <Sparkles className="h-3 w-3 text-blue-400" />
-          <span>{barakahGems}</span>
-        </span>
-
-        {/* Hearts + Live Regeneration Countdown */}
-        <span
-          className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-all ${
-            currentHearts <= 1
-              ? "text-rose-400 bg-rose-500/20 border border-rose-500/30 animate-pulse"
-              : "text-rose-400 bg-rose-500/10 border border-rose-500/20"
-          }`}
-          title={heartCountdown ? `Regenerating heart in ~${heartCountdown}` : "Hearts full (5/5)"}
-        >
-          <Heart className="h-3 w-3 text-rose-400 fill-rose-400" />
-          <span>
-            {currentHearts}/5{heartCountdown ? ` · ${heartCountdown}` : ""}
-          </span>
-        </span>
-      </div>
-
-      {/* Right: Khatmah & Specs */}
-      <div className="flex items-center gap-3">
-        {/* Khatmah Pace Badge */}
-        {plan && targetInfo && (
-          <div className="hidden md:flex items-center gap-1.5 text-emerald-400">
-            <Calendar className="h-3 w-3" />
-            <span>
-              Khatmah: Day {targetInfo.dayNumber}/{targetInfo.totalDays} ({targetInfo.percentageCompleted.toFixed(0)}%)
+            <div className="hidden sm:flex items-center gap-2 capitalize shrink-0">
+              <span>{activeChapter?.revelation_place || "makkah"}</span>
+              <span>•</span>
+              <span>{activeChapter?.verses_count || 7} Verses</span>
+            </div>
+          </>
+        ) : isLearnRoute ? (
+          <>
+            <div className="flex items-center gap-1.5 text-[var(--foreground)]">
+              <GraduationCap className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+              <span className="font-semibold">{getLearnSectionLabel()}</span>
+            </div>
+            <span className="text-[var(--border-subtle)]">|</span>
+            <div className="flex items-center gap-2 text-[10px]">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--foreground)] font-semibold">
+                <Zap className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                {totalXP.toLocaleString()} XP
+              </span>
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--foreground)] font-semibold">
+                <Heart className="h-3 w-3 text-rose-600 dark:text-rose-400 fill-rose-600 dark:fill-rose-400" />
+                {currentHearts}/5
+              </span>
+              {learnStreak > 0 && (
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
+                  <Flame className="h-3 w-3" />
+                  {learnStreak}d
+                </span>
+              )}
+            </div>
+          </>
+        ) : isCalendarRoute ? (
+          <div className="flex items-center gap-1.5 text-[var(--foreground)]">
+            <CalendarDays className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+            <span className="font-semibold">
+              {isUrdu ? "مطالعہ کیلنڈر اور تسلسل" : "Reading Calendar & Consistency"}
             </span>
+          </div>
+        ) : isDuasRoute ? (
+          <div className="flex items-center gap-1.5 text-[var(--foreground)]">
+            <BookHeart className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+            <span className="font-semibold">
+              {isUrdu
+                ? `مسنون دعائیں • ${MASNOON_DUAS.length} مستند دعائیں`
+                : `Masnoon Duain • ${MASNOON_DUAS.length} Authentic Supplications`}
+            </span>
+          </div>
+        ) : isTasbeehRoute ? (
+          <div className="flex items-center gap-1.5 text-[var(--foreground)]">
+            <Repeat className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+            <span className="font-semibold">
+              {isUrdu ? "تسبیح کاؤنٹر • ذکرِ الٰہی" : "Tasbeeh Counter • Digital Dhikr"}
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 text-[var(--foreground)]">
+            <Compass className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+            <span className="font-semibold">{APP_CONFIG.name}</span>
+            <span className="text-[var(--muted-foreground)]">•</span>
+            <span className="text-[var(--muted-foreground)]">114 Surahs • 6,236 Ayahs</span>
+          </div>
+        )}
+      </div>
+
+      {/* Right: Hijri Date, Reading Streak & App Version */}
+      <div className="flex items-center gap-3 shrink-0">
+        {hijriDate && (
+          <div
+            className="hidden sm:flex items-center gap-1.5 text-[var(--foreground)]"
+            title="Current Islamic (Hijri) Date"
+          >
+            <MoonStar className="h-3 w-3 text-[var(--primary)]" />
+            <span>{hijriDate}</span>
           </div>
         )}
 
-        <span className="hidden md:inline text-[var(--border-subtle)]">|</span>
-
-        {/* Script & Font Info */}
-        <span className="hidden sm:inline capitalize">
-          {prefs.quranScript === "indopak" ? "Indo-Pak" : "Uthmani"} • {prefs.arabicFont} ({prefs.arabicFontSize}px)
-        </span>
+        {readingStreak > 0 && (
+          <>
+            <span className="hidden sm:inline text-[var(--border-subtle)]">|</span>
+            <span
+              className="flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold"
+              title="Daily Reading Streak"
+            >
+              <Flame className="h-3 w-3" />
+              <span>{readingStreak}d Streak</span>
+            </span>
+          </>
+        )}
 
         <span className="text-[var(--border-subtle)]">|</span>
 
@@ -174,7 +177,7 @@ export function DesktopStatusBar() {
         <button
           type="button"
           onClick={() => setIsAboutOpen(true)}
-          className="text-emerald-700 dark:text-emerald-400/90 hover:underline cursor-pointer"
+          className="font-semibold text-[var(--primary)] hover:underline cursor-pointer"
           title="About Noor Al-Quran • Credits & Sadaqah Jariyah"
         >
           v{APP_CONFIG.version}

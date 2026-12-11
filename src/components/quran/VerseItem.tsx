@@ -17,7 +17,6 @@ import { WaqfInteractiveText } from "./WaqfInteractiveText";
 import NoteEditorModal from "@/components/modals/NoteEditorModal";
 import { SajdahGuideModal } from "@/components/modals/SajdahGuideModal";
 import { ShareVerseModal } from "@/components/modals/ShareVerseModal";
-import { PlaybackSpeedDropup } from "@/components/audio/PlaybackSpeedDropup";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import {
   Play,
@@ -30,7 +29,6 @@ import {
   StickyNote,
   Flag,
   Loader2,
-  X,
   MoreHorizontal,
 } from "lucide-react";
 
@@ -57,21 +55,9 @@ export function VerseItem({
     isLoading,
     isPlayingTranslation,
     isPlayingBismillah,
-    isTranslationLoading,
-    currentTime,
-    duration,
-    translationCurrentTime,
-    translationDuration,
     playVerse,
     togglePlayPause,
     toggleTranslationPlayPause,
-    seek,
-    seekTranslation,
-    stopAudio,
-    stopTranslationAudio,
-    currentReciter,
-    playbackRate,
-    setPlaybackRate,
   } = useAudio();
   const { isBookmarked, addBookmark, removeBookmark, lastRead, setLastReadPosition } = useBookmarks();
   const { prefs } = useReadingPreferences();
@@ -281,31 +267,6 @@ export function VerseItem({
   const activeEnglishFontSize = isCompact
     ? Math.max(12, prefs.englishFontSize - 2)
     : prefs.englishFontSize;
-
-  const formatAudioTime = (secs: number) => {
-    if (isNaN(secs) || secs < 0) return "0:00";
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60);
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
-  };
-
-  const audioProgressPercent =
-    duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
-
-  const translationProgressPercent =
-    translationDuration > 0
-      ? Math.min(100, Math.max(0, (translationCurrentTime / translationDuration) * 100))
-      : 0;
-
-  const activeVoiceId = isUrdu
-    ? prefs.urduTranslationAudioVoice || "urdu_shamshad_ali_khan_46kbps"
-    : prefs.englishTranslationAudioVoice || "Sahih_Intnl_Ibrahim_Walk_192kbps";
-
-  const translationVoiceLabel = isUrdu
-    ? activeVoiceId === "urdu_farhat_hashmi"
-      ? "ڈاکٹر فرحت ہاشمی"
-      : "شمشاد علی خان"
-    : "Ibrahim Walk";
 
   const handleVerseClick = (e: React.MouseEvent) => {
     // Avoid re-selecting if the user clicked an interactive control or word token inside the card
@@ -636,103 +597,6 @@ export function VerseItem({
         )}
       </div>
 
-      {/* Arabic Recitation Audio Player (Directly Below Arabic Script) */}
-      {isCurrentPlaying && (duration > 0 || isPlaying || currentTime > 0 || isVerseLoading) && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="hidden md:flex w-full py-1.5 border-y border-[var(--primary)]/20 flex-col gap-1.5 px-2.5 sm:px-3 bg-[var(--primary)]/5 transition-all duration-200 select-none"
-        >
-          {isVerseLoading && duration === 0 ? (
-            <div className="flex items-center justify-between text-[11px] text-[var(--primary)] font-medium py-0.5 animate-pulse">
-              <div className="flex items-center gap-1.5">
-                <Loader2 className="h-3 w-3 animate-spin text-[var(--primary)]" />
-                <span>
-                  {isUrdu ? "تلاوت آڈیو ڈاؤن لوڈ ہو رہی ہے..." : "Downloading recitation audio..."}
-                </span>
-              </div>
-              <span className="text-[10px] font-mono text-[var(--muted-foreground)]">
-                {currentReciter?.reciter_name || "Audio"}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              {/* Play / Pause Toggle Button */}
-              <button
-                type="button"
-                onClick={togglePlayPause}
-                disabled={isVerseLoading}
-                aria-label={isPlaying ? "Pause Arabic recitation" : "Play Arabic recitation"}
-                className="h-6 w-6 rounded-full bg-[var(--primary)] hover:bg-[var(--primary)]/80 text-white flex items-center justify-center shrink-0 shadow-xs transition-transform active:scale-95 cursor-pointer"
-                title={
-                  currentReciter?.reciter_name
-                    ? `${currentReciter.reciter_name} - ${isPlaying ? "Pause" : "Play"}`
-                    : isPlaying ? "Pause Arabic" : "Play Arabic"
-                }
-              >
-                {isVerseLoading ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : isPlaying ? (
-                  <Pause className="h-3 w-3" />
-                ) : (
-                  <Play className="h-3 w-3 ml-0.5" />
-                )}
-              </button>
-
-              {/* Reciter Label */}
-              <span
-                className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[110px] sm:max-w-[150px] shrink-0"
-                title={currentReciter?.reciter_name}
-              >
-                {currentReciter?.reciter_name?.split(" ")[0] || "Reciter"}
-              </span>
-
-              {/* Interactive Ultra-Thin Seekbar Track + Playhead Knob */}
-              <div className="relative flex-1 flex items-center group py-1 min-w-[60px]">
-                {/* Ultra-Thin Track (2.5px) */}
-                <div className="w-full h-[2.5px] rounded-full bg-[var(--card-border)]/70 dark:bg-white/15 overflow-hidden">
-                  <div
-                    className="h-full bg-[var(--primary)] transition-[width] duration-75"
-                    style={{ width: `${audioProgressPercent}%` }}
-                  />
-                </div>
-
-                {/* Draggable Knob */}
-                <div
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white dark:bg-white border-[1.5px] border-[var(--primary)] shadow-xs pointer-events-none transition-transform group-hover:scale-125"
-                  style={{ left: `${audioProgressPercent}%` }}
-                />
-
-                {/* Transparent Native Range Slider */}
-                <input
-                  type="range"
-                  min={0}
-                  max={duration > 0 ? duration : 100}
-                  step={0.05}
-                  value={currentTime}
-                  onChange={(e) => seek(parseFloat(e.target.value))}
-                  aria-label="Seek Arabic recitation time"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-              </div>
-
-              {/* Timestamps */}
-              <div className="text-[10px] font-mono font-medium text-[var(--foreground)] shrink-0 flex items-center gap-0.5 whitespace-nowrap">
-                <span>{formatAudioTime(currentTime)}</span>
-                <span className="text-[var(--muted-foreground)]/60">/</span>
-                <span className="text-[var(--muted-foreground)]">{formatAudioTime(duration)}</span>
-              </div>
-
-              {/* Condensed Speed Dropup */}
-              <PlaybackSpeedDropup
-                playbackRate={playbackRate}
-                onChangeRate={setPlaybackRate}
-                accent="primary"
-              />
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Sajdah Notification & Action Strip */}
       {sajdahInfo && (
         <div
@@ -849,109 +713,6 @@ export function VerseItem({
             style={{ fontSize: `${activeEnglishFontSize}px` }}
             dangerouslySetInnerHTML={{ __html: englishTranslation.text }}
           />
-        </div>
-      )}
-
-      {/* Translation Audio Player (Directly Below Translation) */}
-      {isCurrentPlaying &&
-        (translationDuration > 0 ||
-          isPlayingTranslation ||
-          translationCurrentTime > 0 ||
-          isTranslationLoading) && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="hidden md:flex w-full py-1.5 border-t border-teal-500/25 flex-col gap-1.5 px-2.5 sm:px-3 bg-teal-500/5 dark:bg-teal-950/25 transition-all duration-200 select-none"
-        >
-          {isTranslationLoading && translationDuration === 0 ? (
-            <div className="flex items-center justify-between text-[11px] text-teal-700 dark:text-teal-300 font-medium py-0.5 animate-pulse">
-              <div className="flex items-center gap-1.5">
-                <Loader2 className="h-3 w-3 animate-spin text-teal-600 dark:text-teal-400" />
-                <span>
-                  {isUrdu ? "ترجمہ آڈیو ڈاؤن لوڈ ہو رہی ہے..." : "Downloading translation audio..."}
-                </span>
-              </div>
-              <span className="text-[10px] font-mono text-[var(--muted-foreground)]">
-                {translationVoiceLabel}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              {/* Play / Pause Toggle Button */}
-              <button
-                type="button"
-                onClick={toggleTranslationPlayPause}
-                disabled={isTranslationLoading}
-                aria-label={isPlayingTranslation ? "Pause translation audio" : "Play translation audio"}
-                className="h-6 w-6 rounded-full bg-teal-600 hover:bg-teal-500 text-white flex items-center justify-center shrink-0 shadow-xs transition-transform active:scale-95 cursor-pointer"
-                title={
-                  translationVoiceLabel
-                    ? `${translationVoiceLabel} - ${isPlayingTranslation ? "Pause" : "Play"}`
-                    : isPlayingTranslation ? "Pause Translation" : "Play Translation"
-                }
-              >
-                {isTranslationLoading ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : isPlayingTranslation ? (
-                  <Pause className="h-3 w-3" />
-                ) : (
-                  <Play className="h-3 w-3 ml-0.5" />
-                )}
-              </button>
-
-              {/* Voice Label */}
-              <span
-                className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[110px] sm:max-w-[150px] shrink-0"
-                title={translationVoiceLabel}
-              >
-                {translationVoiceLabel}
-              </span>
-
-              {/* Interactive Ultra-Thin Seekbar Track + Playhead Knob */}
-              <div className="relative flex-1 flex items-center group py-1 min-w-[60px]">
-                {/* Ultra-Thin Track (2.5px) */}
-                <div className="w-full h-[2.5px] rounded-full bg-[var(--card-border)]/70 dark:bg-white/15 overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-teal-600 to-cyan-500 dark:from-teal-400 dark:to-cyan-300 transition-[width] duration-75"
-                    style={{ width: `${translationProgressPercent}%` }}
-                  />
-                </div>
-
-                {/* Draggable Knob */}
-                <div
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white dark:bg-teal-200 border-[1.5px] border-teal-600 dark:border-teal-400 shadow-xs pointer-events-none transition-transform group-hover:scale-125"
-                  style={{ left: `${translationProgressPercent}%` }}
-                />
-
-                {/* Transparent Native Range Slider */}
-                <input
-                  type="range"
-                  min={0}
-                  max={translationDuration > 0 ? translationDuration : 100}
-                  step={0.05}
-                  value={translationCurrentTime}
-                  onChange={(e) => seekTranslation(parseFloat(e.target.value))}
-                  aria-label="Seek translation time"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-              </div>
-
-              {/* Timestamps */}
-              <div className="text-[10px] font-mono font-medium text-[var(--foreground)] shrink-0 flex items-center gap-0.5 whitespace-nowrap">
-                <span>{formatAudioTime(translationCurrentTime)}</span>
-                <span className="text-[var(--muted-foreground)]/60">/</span>
-                <span className="text-[var(--muted-foreground)]">
-                  {translationDuration > 0 ? formatAudioTime(translationDuration) : "--:--"}
-                </span>
-              </div>
-
-              {/* Condensed Speed Dropup */}
-              <PlaybackSpeedDropup
-                playbackRate={playbackRate}
-                onChangeRate={setPlaybackRate}
-                accent="teal"
-              />
-            </div>
-          )}
         </div>
       )}
       </div>

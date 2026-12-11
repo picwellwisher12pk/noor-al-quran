@@ -12,6 +12,7 @@ import { MobileBottomNav } from "@/components/mobile/MobileBottomNav";
 import { MobileSurahDrawer } from "@/components/mobile/MobileSurahDrawer";
 import { MobileInspectorSheet } from "@/components/mobile/MobileInspectorSheet";
 import { MobileAudioBar } from "@/components/mobile/MobileAudioBar";
+import { AudioPlayerBar } from "@/components/audio/AudioPlayerBar";
 import { MobileMenuSheet } from "@/components/mobile/MobileMenuSheet";
 import { SettingsModal } from "@/components/modals/SettingsModal";
 import { SearchModal } from "@/components/modals/SearchModal";
@@ -99,7 +100,8 @@ export function DesktopShell({ children }: DesktopShellProps) {
         {isReadingPage && <DesktopRightInspector />}
       </div>
 
-      {/* 4. Bottom Chrome: Desktop Status Bar (>= 768px) or Mobile Audio/Nav (< 768px) */}
+      {/* 4. Bottom Chrome: Desktop Audio + Status Bar (>= 768px) or Mobile Audio/Nav (< 768px) */}
+      <AudioPlayerBar />
       <DesktopStatusBar />
       <MobileAudioBar />
       {!isSurahReadingPage && <MobileBottomNav />}

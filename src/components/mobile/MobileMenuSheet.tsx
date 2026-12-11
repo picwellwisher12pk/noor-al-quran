@@ -6,7 +6,7 @@ import { useDesktopWorkspace } from "@/context/DesktopWorkspaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useGoogleAuth } from "@/context/GoogleAuthContext";
 import { APP_CONFIG } from "@/config/version";
-import { AppUpdateInfo } from "@/services/updateService";
+import { AppUpdateInfo, getValidCachedUpdateInfo } from "@/services/updateService";
 import { OPEN_UPDATE_MODAL_EVENT } from "@/components/common/UpdateNotificationBanner";
 import {
   X,
@@ -45,15 +45,9 @@ export function MobileMenuSheet() {
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
-    try {
-      const raw = localStorage.getItem("naq_cached_update_info");
-      if (raw) {
-        const parsed: AppUpdateInfo = JSON.parse(raw);
-        setCachedUpdate(parsed?.hasUpdate ? parsed : null);
-      }
-    } catch {
-      setCachedUpdate(null);
-    }
+    queueMicrotask(() => {
+      setCachedUpdate(getValidCachedUpdateInfo());
+    });
   }, [isMobileMenuOpen]);
 
   useEffect(() => {

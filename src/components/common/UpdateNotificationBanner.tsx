@@ -3,8 +3,11 @@
 import React, { useEffect, useState } from "react";
 import {
   checkForAppUpdates,
+  compareVersions,
+  getValidCachedUpdateInfo,
   AppUpdateInfo,
 } from "@/services/updateService";
+import { APP_CONFIG } from "@/config/version";
 import { useLanguage } from "@/context/LanguageContext";
 import { Sparkles, Download, X } from "lucide-react";
 import { UpdatePromptModal } from "@/components/modals/UpdatePromptModal";
@@ -57,22 +60,17 @@ export function UpdateNotificationBanner({
     const now = Date.now();
 
     if (lastCheck && now - Number(lastCheck) < 4 * 60 * 60 * 1000) {
-      // Check cached update info if available
-      const cached = localStorage.getItem("naq_cached_update_info");
-      if (cached) {
-        try {
-          const info: AppUpdateInfo = JSON.parse(cached);
-          if (info.hasUpdate) {
-            setUpdateInfo(info);
-            if (info.latestVersion === dismissedVersion) {
-              setDismissed(true);
-            }
+      const validCached = getValidCachedUpdateInfo();
+      if (validCached) {
+        queueMicrotask(() => {
+          setUpdateInfo(validCached);
+          if (validCached.latestVersion === dismissedVersion) {
+            setDismissed(true);
           }
-        } catch {
-          // Ignore json parse error
-        }
+        });
+        return;
       }
-      return;
+      // If cached update was for an already-installed version, fall through to re-check
     }
 
     // Run silent background update check
@@ -104,7 +102,12 @@ export function UpdateNotificationBanner({
     setIsPromptModalOpen(true);
   };
 
-  const showBanner = Boolean(updateInfo && updateInfo.hasUpdate && !dismissed);
+  const showBanner = Boolean(
+    updateInfo &&
+      updateInfo.hasUpdate &&
+      compareVersions(updateInfo.latestVersion, APP_CONFIG.version) > 0 &&
+      !dismissed
+  );
 
   return (
     <>
