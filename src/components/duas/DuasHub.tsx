@@ -16,14 +16,20 @@ import {
 import { DUA_CATEGORIES, MASNOON_DUAS } from "@/data/masnoonDuas";
 import { DuaCategory, MasnoonDua } from "@/types/duas";
 import { useLanguage } from "@/context/LanguageContext";
+import { useReadingPreferences } from "@/context/ReadingPreferencesContext";
 import { loadFavoriteDuaIds, saveFavoriteDuaIds } from "@/services/tasbeehStorage";
 
 export function DuasHub() {
   const { isUrdu, isEnglish, isBilingual } = useLanguage();
+  const { prefs } = useReadingPreferences();
+  const showEnglish = prefs.showTranslation && (isEnglish || isBilingual);
+  const showUrdu = prefs.showUrduTranslation && (isUrdu || isBilingual);
+  const effectiveShowUrdu = showUrdu || (!showEnglish && isUrdu);
+  const effectiveShowEnglish = showEnglish || (!showUrdu && !isUrdu);
   const [selectedCategory, setSelectedCategory] = useState<DuaCategory | "all" | "favorites">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const [showTransliteration, setShowTransliteration] = useState(true);
+  const [showTransliteration, setShowTransliteration] = useState(prefs.showTransliteration);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -204,18 +210,18 @@ export function DuasHub() {
             return (
               <article
                 key={dua.id}
-                className="rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-5 space-y-4 shadow-xs hover:border-[var(--primary)]/35 transition-colors"
+                className="rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs hover:border-[var(--primary)]/35 transition-colors"
               >
                 {/* Card Top Row */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-0.5 min-w-0">
-                    {(isEnglish || isBilingual) && (
-                      <h2 className="text-sm sm:text-base font-bold text-[var(--foreground)]">
+                    {effectiveShowEnglish && (
+                      <h2 className="text-sm font-bold text-[var(--foreground)]">
                         {dua.titleEn}
                       </h2>
                     )}
-                    {(isUrdu || isBilingual) && (
-                      <p className="font-urdu text-sm sm:text-base font-semibold text-[var(--primary)]" dir="rtl">
+                    {effectiveShowUrdu && (
+                      <p className="font-urdu text-sm font-semibold text-[var(--primary)]" dir="rtl">
                         {dua.titleUr}
                       </p>
                     )}
@@ -244,29 +250,29 @@ export function DuasHub() {
 
                 {/* Arabic Supplication */}
                 <div
-                  className="p-4 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]"
+                  className="p-3.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]"
                   dir="rtl"
                 >
-                  <p className="font-arabic text-xl sm:text-2xl leading-[2.1] text-[var(--foreground)] text-right">
+                  <p className="font-arabic text-xl sm:text-2xl leading-[2.0] text-[var(--foreground)] text-right">
                     {dua.arabic}
                   </p>
                 </div>
 
                 {/* Transliteration */}
                 {showTransliteration && (
-                  <p className="text-xs sm:text-sm italic text-[var(--muted-foreground)] leading-relaxed">
+                  <p className="text-xs italic text-[var(--muted-foreground)] leading-relaxed">
                     {dua.transliteration}
                   </p>
                 )}
 
                 {/* Translations */}
-                <div className="space-y-2.5 text-sm">
-                  {(isEnglish || isBilingual) && (
+                <div className="space-y-2 text-sm">
+                  {effectiveShowEnglish && (
                     <p className="text-[var(--translation-color)] leading-relaxed">
                       {dua.translationEn}
                     </p>
                   )}
-                  {(isUrdu || isBilingual) && (
+                  {effectiveShowUrdu && (
                     <p className="font-urdu text-[var(--urdu-color)] leading-loose text-right" dir="rtl">
                       {dua.translationUr}
                     </p>
@@ -275,9 +281,9 @@ export function DuasHub() {
 
                 {/* Virtue note if present */}
                 {(dua.virtueEn || dua.virtueUr) && (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-[var(--primary)]/8 border border-[var(--primary)]/20 text-xs text-[var(--muted-foreground)] space-y-1">
-                    {(isEnglish || isBilingual) && dua.virtueEn && <p>{dua.virtueEn}</p>}
-                    {(isUrdu || isBilingual) && dua.virtueUr && (
+                  <div className="px-3 py-2 rounded-xl bg-[var(--primary)]/8 border border-[var(--primary)]/20 text-xs text-[var(--muted-foreground)] space-y-1">
+                    {effectiveShowEnglish && dua.virtueEn && <p>{dua.virtueEn}</p>}
+                    {effectiveShowUrdu && dua.virtueUr && (
                       <p className="font-urdu text-right" dir="rtl">
                         {dua.virtueUr}
                       </p>

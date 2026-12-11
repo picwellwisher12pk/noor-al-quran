@@ -7,6 +7,7 @@ import {
   openAppUpdateLink,
   AppUpdateInfo,
 } from "@/services/updateService";
+import { isTauri } from "@/utils/platform";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   RefreshCw,
@@ -43,6 +44,9 @@ export function UpdateChecker() {
 
   const isWindows = updateInfo?.detectedPlatform === "windows";
   const isAndroid = updateInfo?.detectedPlatform === "android";
+  const inNativeApp = isTauri();
+  const showWindowsOption = Boolean(updateInfo?.windowsDownloadUrl && (!inNativeApp || isWindows));
+  const showAndroidOption = Boolean(updateInfo?.apkDownloadUrl && (!inNativeApp || isAndroid));
 
   return (
     <div className="w-full rounded-2xl bg-[var(--surface-raised)] border border-[var(--card-border)] p-4 sm:p-5 shadow-xs text-[var(--foreground)]">
@@ -131,9 +135,9 @@ export function UpdateChecker() {
               </div>
 
               {/* Direct Package Selection */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className={`grid grid-cols-1 ${showWindowsOption && showAndroidOption ? "sm:grid-cols-2" : ""} gap-2`}>
                 {/* Windows Desktop Setup Download Button */}
-                {updateInfo.windowsDownloadUrl && (
+                {showWindowsOption && updateInfo.windowsDownloadUrl && (
                   <button
                     type="button"
                     onClick={() => setIsPromptModalOpen(true)}
@@ -164,7 +168,7 @@ export function UpdateChecker() {
                 )}
 
                 {/* Android APK Download Button */}
-                {updateInfo.apkDownloadUrl && (
+                {showAndroidOption && updateInfo.apkDownloadUrl && (
                   <button
                     type="button"
                     onClick={() => {

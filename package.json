@@ -1,6 +1,6 @@
 {
   "name": "noor-al-quran",
-  "version": "1.47.4",
+  "version": "1.47.5",
   "private": true,
   "scripts": {
     "sync:version": "bun run scripts/sync-version.ts",

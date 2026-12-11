@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/common/Modal";
 import { useLanguage } from "@/context/LanguageContext";
+import { useReadingPreferences } from "@/context/ReadingPreferencesContext";
 import { MASNOON_DUAS } from "@/data/masnoonDuas";
 import { FATIMAH_SEQUENCE_STEPS, TASBEEH_PRESETS } from "@/data/tasbeehPresets";
 import { TasbeehItem, TasbeehPersistedState, TasbeehSoundMode } from "@/types/duas";
@@ -32,6 +33,11 @@ import { playTasbeehTone, triggerTasbeehHaptic } from "@/utils/tasbeehFeedback";
 
 export function TasbeehCounter() {
   const { isUrdu, isEnglish, isBilingual } = useLanguage();
+  const { prefs } = useReadingPreferences();
+  const showEnglish = prefs.showTranslation && (isEnglish || isBilingual);
+  const showUrdu = prefs.showUrduTranslation && (isUrdu || isBilingual);
+  const effectiveShowUrdu = showUrdu || (!showEnglish && isUrdu);
+  const effectiveShowEnglish = showEnglish || (!showUrdu && !isUrdu);
   const searchParams = useSearchParams();
   const duaParam = searchParams.get("dua");
 
@@ -503,17 +509,17 @@ export function TasbeehCounter() {
             {activeItem.arabic}
           </p>
 
-          {activeItem.transliteration && (
+          {prefs.showTransliteration && activeItem.transliteration && (
             <p className="text-xs sm:text-sm font-medium text-[var(--primary)]">
               {activeItem.transliteration}
             </p>
           )}
 
           <div className="space-y-1 text-xs sm:text-sm text-[var(--muted-foreground)]">
-            {(isEnglish || isBilingual) && activeItem.meaningEn && (
+            {effectiveShowEnglish && activeItem.meaningEn && (
               <p>{activeItem.meaningEn}</p>
             )}
-            {(isUrdu || isBilingual) && activeItem.meaningUr && (
+            {effectiveShowUrdu && activeItem.meaningUr && (
               <p className="font-urdu" dir="rtl">
                 {activeItem.meaningUr}
               </p>
