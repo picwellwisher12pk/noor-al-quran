@@ -80,14 +80,40 @@ export function playTasbeehTone(mode: TasbeehSoundMode, isCycleComplete = false)
   }
 }
 
+interface NaqAndroidBridge {
+  vibrate?: (durationMs: number) => boolean;
+}
+
 /**
- * Triggers haptic vibration on supported mobile devices (no-op on unsupported platforms).
+ * Triggers haptic vibration on supported mobile devices (native Android bridge first, then Web Vibration API).
  */
 export function triggerTasbeehHaptic(enabled: boolean, isCycleComplete = false): void {
-  if (!enabled) return;
+  if (!enabled || typeof window === "undefined") return;
+
+  try {
+    const androidBridge = (window as unknown as { __NAQ_ANDROID__?: NaqAndroidBridge }).__NAQ_ANDROID__;
+    if (androidBridge && typeof androidBridge.vibrate === "function") {
+      if (isCycleComplete) {
+        androidBridge.vibrate(60);
+        setTimeout(() => {
+          try {
+            androidBridge.vibrate?.(80);
+          } catch {
+            // Ignore secondary pulse error
+          }
+        }, 110);
+      } else {
+        androidBridge.vibrate(30);
+      }
+      return;
+    }
+  } catch {
+    // Fall through to Web Vibration API
+  }
+
   if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
   try {
-    navigator.vibrate(isCycleComplete ? [35, 50, 45] : 18);
+    navigator.vibrate(isCycleComplete ? [45, 55, 65] : 30);
   } catch {
     // Ignore vibration errors
   }

@@ -160,14 +160,16 @@ jobs:
           if [ -f "$MANIFEST" ]; then
             echo "[CI] Ensuring Android permissions in $MANIFEST..."
             if ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
-              sed -i '/<manifest/a \    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" \/>' "$MANIFEST"
-              echo "[CI] Injected RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, INTERNET, and REQUEST_INSTALL_PACKAGES permissions."
+              sed -i '/<manifest/a \    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n    <uses-permission android:name="android.permission.VIBRATE" \/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" \/>' "$MANIFEST"
+              echo "[CI] Injected RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, INTERNET, VIBRATE, and REQUEST_INSTALL_PACKAGES permissions."
             else
               if ! grep -q "android.permission.REQUEST_INSTALL_PACKAGES" "$MANIFEST"; then
                 sed -i '/<manifest/a \    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" \/>' "$MANIFEST"
                 echo "[CI] Injected REQUEST_INSTALL_PACKAGES permission."
-              else
-                echo "[CI] Permissions already present."
+              fi
+              if ! grep -q "android.permission.VIBRATE" "$MANIFEST"; then
+                sed -i '/<manifest/a \    <uses-permission android:name="android.permission.VIBRATE" \/>' "$MANIFEST"
+                echo "[CI] Injected VIBRATE permission."
               fi
             fi
             if ! grep -q 'android:scheme="nooralquran"' "$MANIFEST"; then
@@ -192,6 +194,9 @@ jobs:
           import android.os.Build
           import android.os.Bundle
           import android.os.Environment
+          import android.os.VibrationEffect
+          import android.os.Vibrator
+          import android.os.VibratorManager
           import android.provider.MediaStore
           import android.util.Base64
           import android.view.ViewGroup
@@ -311,6 +316,29 @@ jobs:
                   addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 activity.startActivity(intent)
+                true
+              } catch (_: Exception) {
+                false
+              }
+            }
+
+            @JavascriptInterface
+            @Suppress("DEPRECATION")
+            fun vibrate(durationMs: Int): Boolean {
+              return try {
+                val ms = durationMs.coerceIn(10, 1000).toLong()
+                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                  val mgr = activity.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                  mgr?.defaultVibrator
+                } else {
+                  activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                }
+                if (vibrator == null || !vibrator.hasVibrator()) return false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                  vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                  vibrator.vibrate(ms)
+                }
                 true
               } catch (_: Exception) {
                 false
