@@ -186,7 +186,7 @@ export function DesktopTitleBar() {
           <div className="flex items-center gap-2 truncate">
             <Search className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0" />
             <span className="truncate">
-              {activeChapter ? `${activeChapter.id}. ${activeChapter.name_simple} (${activeChapter.name_arabic})` : (isUrdu ? "سورت، آیت یا لفظ تلاش کریں..." : "Search Surah, Ayah or Word...")}
+              {isUrdu ? "سورت، آیت یا لفظ تلاش کریں..." : "Search Surah, Ayah or Word..."}
             </span>
           </div>
           <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface-raised)] border border-[var(--border-subtle)] text-[var(--muted-foreground)]">
@@ -221,8 +221,8 @@ export function DesktopTitleBar() {
           <span className="hidden xl:inline">{isUrdu ? "ڈاؤنلوڈ" : "Downloads"}</span>
         </Link>
 
-        {/* Audio Playing Pill (only while audio is active) */}
-        {isPlaying && (
+        {/* Audio Playing Pill (only on non-reading routes where AudioPlayerBar is not shown) */}
+        {isPlaying && !isReadingPage && (
           <button
             type="button"
             onClick={togglePlayPause}

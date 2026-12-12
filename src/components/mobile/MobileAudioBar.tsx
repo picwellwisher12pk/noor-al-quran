@@ -47,9 +47,12 @@ export function MobileAudioBar() {
     setReciter,
   } = useAudio();
 
-  const { chapters } = useDesktopWorkspace();
+  const { chapters, activeChapterId, selectedAyahKey } = useDesktopWorkspace();
   const pathname = usePathname();
   const isSurahReading = pathname?.startsWith("/surah") ?? false;
+  const isVerseDockVisible = Boolean(
+    isSurahReading && selectedAyahKey && selectedAyahKey.startsWith(`${activeChapterId}:`)
+  );
 
   const [isExpanded, setIsExpanded] = useState(false);
   const [loopFrom, setLoopFrom] = useState(1);
@@ -64,6 +67,7 @@ export function MobileAudioBar() {
   const chapter = chapters.find((c) => c.id === chapterId);
   const surahName = chapter?.name_simple ?? `Surah ${chapterId}`;
   const versesCount = chapter?.verses_count ?? null;
+  const isSameAsActiveSurah = isSurahReading && chapterId === activeChapterId;
 
   const isTranslationStream = activeStream === "translation";
   const activeCurrentTime = isTranslationStream ? translationCurrentTime : currentTime;
@@ -116,9 +120,11 @@ export function MobileAudioBar() {
     <>
       {/* ── 1. Collapsed Mini Player Bar ─────────────────────────────────── */}
       <div
-        className={`md:hidden fixed inset-x-0 z-30 bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] shadow-lg select-none ${
+        className={`md:hidden fixed inset-x-0 z-30 bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] shadow-lg select-none transition-all duration-300 ${
           isSurahReading
-            ? "bottom-0 pb-[var(--safe-bottom,0px)]"
+            ? isVerseDockVisible
+              ? "bottom-[calc(56px+var(--safe-bottom,0px))]"
+              : "bottom-0 pb-[var(--safe-bottom,0px)]"
             : "bottom-[calc(56px+var(--safe-bottom,0px))]"
         }`}
       >
@@ -145,17 +151,34 @@ export function MobileAudioBar() {
             </div>
 
             <div className="min-w-0">
-              {/* Primary: Surah name */}
-              <div className="text-xs font-bold text-[var(--foreground)] truncate">
-                {surahName}
-              </div>
-              {/* Secondary: Ayah N of M • reciter */}
-              <div className="text-[10px] text-[var(--muted-foreground)] truncate">
-                {isPlayingBismillah ? "Bismillah • " : ""}
-                Ayah {verseNum}
-                {versesCount ? ` of ${versesCount}` : ""} •{" "}
-                {isTranslationStream ? "Translation" : currentReciter?.reciter_name ?? "Reciter"}
-              </div>
+              {isSameAsActiveSurah ? (
+                <>
+                  <div className="text-xs font-bold text-[var(--foreground)] truncate">
+                    {isPlayingBismillah
+                      ? "Bismillah"
+                      : `Ayah ${verseNum}${versesCount ? ` of ${versesCount}` : ""}`}
+                  </div>
+                  <div className="text-[10px] text-[var(--muted-foreground)] truncate">
+                    {isTranslationStream
+                      ? "Translation Audio"
+                      : currentReciter?.reciter_name ?? "Mishari Rashid"}
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* Primary: Surah name */}
+                  <div className="text-xs font-bold text-[var(--foreground)] truncate">
+                    {surahName}
+                  </div>
+                  {/* Secondary: Ayah N of M • reciter */}
+                  <div className="text-[10px] text-[var(--muted-foreground)] truncate">
+                    {isPlayingBismillah ? "Bismillah • " : ""}
+                    Ayah {verseNum}
+                    {versesCount ? ` of ${versesCount}` : ""} •{" "}
+                    {isTranslationStream ? "Translation" : currentReciter?.reciter_name ?? "Reciter"}
+                  </div>
+                </>
+              )}
             </div>
           </button>
 

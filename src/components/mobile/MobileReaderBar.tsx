@@ -10,10 +10,9 @@ import {
   ArrowLeft,
   Play,
   Pause,
-  Layers,
+  ChevronDown,
   BookOpen,
   GraduationCap,
-  SlidersHorizontal,
   Menu,
 } from "lucide-react";
 import Link from "next/link";
@@ -43,7 +42,6 @@ export function MobileReaderBar({
   const {
     setIsMobileSurahDrawerOpen,
     setIsMobileMenuOpen,
-    openSettingsModal,
   } = useDesktopWorkspace();
 
   const [isJumpOpen, setIsJumpOpen] = useState(false);
@@ -76,7 +74,7 @@ export function MobileReaderBar({
       dir={isUrdu ? "rtl" : "ltr"}
     >
       <div className="h-12 px-2.5 flex items-center justify-between gap-1">
-        {/* Left: Back Arrow + Surah Info */}
+        {/* Left: Back Arrow + Tappable Surah Dropdown */}
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           {/* Back to Home Button */}
           <Link
@@ -87,23 +85,26 @@ export function MobileReaderBar({
             <ArrowLeft className={`h-4 w-4 ${isUrdu ? "rotate-180" : ""}`} />
           </Link>
 
-          {/* Surah Badge */}
-          <span className="flex items-center justify-center h-6 min-w-[24px] px-1.5 rounded-md bg-[var(--primary)]/15 border border-[var(--primary)]/30 text-[var(--primary)] font-mono font-bold text-[11px] shrink-0">
-            {chapterId}
-          </span>
-
-          {/* Surah Name English + Arabic */}
-          <div className="min-w-0 flex items-baseline gap-1.5 truncate">
-            <span className="font-bold text-xs sm:text-sm text-[var(--foreground)] truncate">
-              {chapterName}
+          {/* Surah Dropdown Trigger (opens Surahs Drawer) */}
+          <button
+            type="button"
+            onClick={() => setIsMobileSurahDrawerOpen(true)}
+            aria-label="Select Surah"
+            title={isUrdu ? "سورت منتخب کریں" : "Switch Surah"}
+            className="flex items-center gap-1.5 min-w-0 px-1.5 py-1 rounded-lg hover:bg-[var(--surface-card)] active:scale-97 transition-all cursor-pointer"
+          >
+            <span className="flex items-center justify-center h-6 min-w-[24px] px-1.5 rounded-md bg-[var(--primary)]/15 border border-[var(--primary)]/30 text-[var(--primary)] font-mono font-bold text-[11px] shrink-0">
+              {chapterId}
             </span>
             <span
-              className="font-arabic text-[var(--primary)] text-xs sm:text-sm font-semibold shrink-0"
-              dir="rtl"
+              className={`font-bold text-xs sm:text-sm text-[var(--foreground)] truncate ${
+                isUrdu ? "font-arabic" : ""
+              }`}
             >
-              {chapterArabic}
+              {isUrdu ? chapterArabic : chapterName}
             </span>
-          </div>
+            <ChevronDown className="h-3.5 w-3.5 text-[var(--muted-foreground)] shrink-0" />
+          </button>
         </div>
 
         {/* Right: Quick Controls */}
@@ -173,17 +174,6 @@ export function MobileReaderBar({
                   </>
                 )}
               </button>
-
-              {/* Display & Font Size Settings */}
-              <button
-                type="button"
-                onClick={() => openSettingsModal("typography")}
-                aria-label="Quick display settings"
-                className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95"
-                title={isUrdu ? "فونٹ اور ڈسپلے ترتیبات" : "Font & Display Settings"}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </button>
             </>
           )}
 
@@ -205,23 +195,12 @@ export function MobileReaderBar({
             )}
           </button>
 
-          {/* Surahs Drawer Button */}
-          <button
-            type="button"
-            onClick={() => setIsMobileSurahDrawerOpen(true)}
-            aria-label="Open Surahs Drawer"
-            className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95"
-            title="Browse all Surahs"
-          >
-            <Layers className="h-4 w-4" />
-          </button>
-
-          {/* App Menu Button (Downloads, Support, About, Settings) */}
+          {/* App Menu Button */}
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
             aria-label="Open App Menu"
-            className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95"
+            className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors active:scale-95 cursor-pointer"
             title="App Menu & Resources"
           >
             <Menu className="h-4 w-4" />

@@ -85,6 +85,12 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     isPlayingBismillah,
   } = useAudio();
   const isActivePlayback = isPlaying || isPlayingTranslation;
+  const isMobileAudioVisible = Boolean(currentVerseKey || isPlaying || isPlayingTranslation);
+  const isMobileDockVisible = Boolean(
+    selectedAyahKey && selectedAyahKey.startsWith(`${chapter.id}:`)
+  );
+  const mobileBottomOffsetPx =
+    (isMobileAudioVisible ? 54 : 0) + (isMobileDockVisible ? 56 : 0);
 
   // Sync loaded verses with audio queue
   useEffect(() => {
@@ -672,7 +678,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     jumpingToAyah === null;
 
   return (
-    <div className="flex-1 flex flex-col w-full h-full relative">
+    <div className="flex-1 flex flex-col w-full h-full min-h-0 relative">
       {/* Sticky Workspace Toolbar — CSS-isolated Mobile & Desktop bars (zero hydration mismatch) */}
       <MobileReaderBar
         chapterId={chapter.id}
@@ -694,7 +700,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
       {/* Reading Canvas Container */}
       <div
         ref={scrollContainerRef}
-        className={`flex-1 overflow-y-auto w-full mx-auto pb-32 sm:pb-24 overscroll-contain ${
+        className={`flex-1 min-h-0 overflow-y-auto w-full mx-auto pb-6 md:pb-24 overscroll-contain ${
           isCompact ? "max-w-4xl px-2.5 sm:px-4 py-2 space-y-2 sm:pr-12" : "max-w-5xl px-3 sm:px-6 py-3 sm:py-4 space-y-3 sm:pr-12"
         }`}
       >
@@ -921,10 +927,13 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
       {isActivePlayback && isDetachedFromRecitation && currentVerseKey && isRecitingVerseOffscreen && (
         <div
           className={`fixed left-1/2 -translate-x-1/2 z-30 animate-in fade-in slide-in-from-bottom-3 duration-200 ${
-            isMobile
-              ? "bottom-[calc(72px+var(--safe-bottom,0px))]"
-              : "bottom-20"
+            isMobile ? "" : "bottom-20"
           }`}
+          style={
+            isMobile
+              ? { bottom: `calc(${mobileBottomOffsetPx + 14}px + var(--safe-bottom, 0px))` }
+              : undefined
+          }
         >
           <button
             type="button"
@@ -959,11 +968,14 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
           type="button"
           onClick={scrollToTop}
           aria-label="Scroll to top"
+          style={
+            isMobile
+              ? { bottom: `calc(${mobileBottomOffsetPx + 16}px + var(--safe-bottom, 0px))` }
+              : undefined
+          }
           className={`fixed right-4 sm:right-6 z-30 p-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary)]/80 text-white shadow-lg transition-all cursor-pointer ${
             isMobile
-              ? isActivePlayback || selectedAyahKey
-                ? "bottom-[calc(130px+var(--safe-bottom,0px))]"
-                : "bottom-[calc(20px+var(--safe-bottom,0px))]"
+              ? ""
               : isActivePlayback || Boolean(currentVerseKey)
               ? "bottom-22"
               : "bottom-12"
@@ -984,6 +996,18 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
           isUrdu={isUrdu}
         />
       )}
+
+      {/* Reserve exact height for fixed mobile bottom bars so the scroll viewport & scrollbar stop above them */}
+      <div
+        className="md:hidden flex-none transition-all duration-200"
+        style={{
+          height:
+            mobileBottomOffsetPx > 0
+              ? `calc(${mobileBottomOffsetPx}px + var(--safe-bottom, 0px))`
+              : "var(--safe-bottom, 0px)",
+        }}
+        aria-hidden="true"
+      />
 
       {/* Mobile Floating/Docked Active Ayah Action Bar */}
       <MobileAyahActionDock

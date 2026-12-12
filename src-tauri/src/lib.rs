@@ -1,9 +1,12 @@
 use serde::Serialize;
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
+
+static OAUTH_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Serialize)]
 struct OAuthLoopbackInfo {
@@ -75,12 +78,22 @@ const OAUTH_CALLBACK_HTML: &str = r#"<!doctype html>
         if (!part) return;
         new URLSearchParams(part).forEach(function (v, k) { params[k] = v; });
       });
+      var deepLink = "nooralquran://oauth" + (window.location.hash || window.location.search || "");
+      var btn = document.getElementById("returnBtn");
+      btn.href = deepLink;
+      if (/Android/i.test(navigator.userAgent)) {
+        btn.style.display = "inline-block";
+      }
       try {
+        var ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timer = ac ? setTimeout(function () { ac.abort(); }, 2000) : null;
         await fetch("/oauth/token", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(params)
+          body: JSON.stringify(params),
+          signal: ac ? ac.signal : undefined
         });
+        if (timer) clearTimeout(timer);
       } catch (e) {}
       var hasError = !!params.error;
       document.getElementById("title").textContent = hasError
@@ -89,11 +102,7 @@ const OAUTH_CALLBACK_HTML: &str = r#"<!doctype html>
       document.getElementById("desc").textContent = hasError
         ? (params.error_description || params.error || "Please return to Noor Al-Quran.")
         : "You can now return to Noor Al-Quran. This tab can be closed.";
-      var deepLink = "nooralquran://oauth" + (window.location.hash || window.location.search || "");
-      var btn = document.getElementById("returnBtn");
-      btn.href = deepLink;
       if (/Android/i.test(navigator.userAgent)) {
-        btn.style.display = "inline-block";
         setTimeout(function () { window.location.href = deepLink; }, 120);
       }
     })();
@@ -101,10 +110,60 @@ const OAUTH_CALLBACK_HTML: &str = r#"<!doctype html>
 </body>
 </html>"#;
 
+fn read_http_request(stream: &mut std::net::TcpStream) -> Option<(String, String)> {
+  let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+  let mut raw: Vec<u8> = Vec::with_capacity(4096);
+  let mut chunk = [0u8; 2048];
+  let mut header_end: Option<usize> = None;
+  let mut content_length: usize = 0;
+
+  while raw.len() < 65536 {
+    match stream.read(&mut chunk) {
+      Ok(0) => break,
+      Ok(n) => {
+        raw.extend_from_slice(&chunk[..n]);
+        if header_end.is_none() {
+          if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+            let end = pos + 4;
+            header_end = Some(end);
+            let headers_str = String::from_utf8_lossy(&raw[..pos]);
+            for line in headers_str.lines() {
+              if let Some((name, val)) = line.split_once(':') {
+                if name.trim().eq_ignore_ascii_case("Content-Length") {
+                  content_length = val.trim().parse::<usize>().unwrap_or(0).min(65536);
+                }
+              }
+            }
+          }
+        }
+        if let Some(end) = header_end {
+          if raw.len() >= end + content_length {
+            break;
+          }
+        }
+      }
+      Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+        break;
+      }
+      Err(_) => return None,
+    }
+  }
+
+  let end = header_end?;
+  let header_str = String::from_utf8_lossy(&raw[..end]).to_string();
+  let body_slice = &raw[end..raw.len().min(end + content_length)];
+  let body_str = String::from_utf8_lossy(body_slice).to_string();
+  Some((header_str, body_str))
+}
+
 /// Starts a temporary 1-shot loopback HTTP server on 127.0.0.1 for Google OAuth
 /// so system-browser sign-in works cleanly on both Desktop and Android Tauri.
 #[tauri::command]
 async fn start_oauth_loopback(app: tauri::AppHandle) -> Result<OAuthLoopbackInfo, String> {
+  let gen = OAUTH_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+  // Give any previous loopback listener thread up to ~60ms to notice the generation bump and drop its socket
+  std::thread::sleep(Duration::from_millis(65));
+
   let listener = bind_oauth_listener()?;
   let port = listener.local_addr().map_err(|e| e.to_string())?.port();
   let redirect_uri = format!("http://127.0.0.1:{port}/oauth/callback");
@@ -112,20 +171,13 @@ async fn start_oauth_loopback(app: tauri::AppHandle) -> Result<OAuthLoopbackInfo
 
   std::thread::spawn(move || {
     let deadline = Instant::now() + Duration::from_secs(180);
-    while Instant::now() < deadline {
+    while Instant::now() < deadline && OAUTH_GENERATION.load(Ordering::SeqCst) == gen {
       match listener.accept() {
         Ok((mut stream, _)) => {
-          let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-          let mut buf = [0u8; 8192];
-          let Ok(n) = stream.read(&mut buf) else { continue };
-          if n == 0 {
-            continue;
-          }
-          let req = String::from_utf8_lossy(&buf[..n]);
-          let first_line = req.lines().next().unwrap_or("");
+          let Some((headers, body_str)) = read_http_request(&mut stream) else { continue };
+          let first_line = headers.lines().next().unwrap_or("");
           if first_line.starts_with("POST /oauth/token") {
-            let body_str = req.split("\r\n\r\n").nth(1).unwrap_or("").trim();
-            if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(body_str) {
+            if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(body_str.trim()) {
               let _ = app.emit("oauth-callback", json_val);
               send_http_response(&mut stream, "200 OK", "application/json", "{\"ok\":true}");
               break;
@@ -193,11 +245,17 @@ async fn download_and_install_package(
     .tcp_nodelay(true)
     .pool_max_idle_per_host(8)
     .connect_timeout(Duration::from_secs(15))
+    .read_timeout(Duration::from_secs(30))
     .build()
     .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
   // Probe final URL, Content-Length, and Accept-Ranges for parallel chunked download
-  let head_res = client.head(&url).send().await.ok();
+  let head_res = client
+    .head(&url)
+    .timeout(Duration::from_secs(10))
+    .send()
+    .await
+    .ok();
   let (resolved_url, head_total, supports_ranges) = match head_res {
     Some(res) if res.status().is_success() => {
       let final_url = res.url().to_string();

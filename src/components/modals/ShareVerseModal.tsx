@@ -57,6 +57,35 @@ interface ShareVerseModalProps {
 
 type ShareMode = "image" | "text";
 
+const SHARE_PREFS_STORAGE_KEY = "naq_share_modal_prefs_v1";
+
+interface PersistedSharePrefs {
+  mode?: ShareMode;
+  includeTextWithImage?: boolean;
+  aspectRatioId?: ShareAspectRatioId;
+  themeId?: ShareCardThemeId;
+  contentOptions?: Partial<VerseShareContentOptions>;
+}
+
+function loadPersistedSharePrefs(): PersistedSharePrefs {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(SHARE_PREFS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePersistedSharePrefs(prefs: PersistedSharePrefs): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(SHARE_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {}
+}
+
 export function ShareVerseModal({
   isOpen,
   onClose,
@@ -121,16 +150,29 @@ function ShareVerseModalInner({
     [verse, prefs.selectedUrduTranslationId]
   );
 
-  const [mode, setMode] = useState<ShareMode>("image");
-  const [includeTextWithImage, setIncludeTextWithImage] = useState(false);
+  const initialSaved = useMemo(() => loadPersistedSharePrefs(), []);
+
+  const [mode, setMode] = useState<ShareMode>(() =>
+    initialSaved.mode === "text" || initialSaved.mode === "image" ? initialSaved.mode : "image"
+  );
+  const [includeTextWithImage, setIncludeTextWithImage] = useState<boolean>(() =>
+    typeof initialSaved.includeTextWithImage === "boolean"
+      ? initialSaved.includeTextWithImage
+      : false
+  );
   // Portrait (4:5) previews crisply on phones without tiny 9:16 letterboxing, while Story (9:16) is 1 tap away
-  const [aspectRatioId, setAspectRatioId] = useState<ShareAspectRatioId>(() =>
-    isMobile ? "portrait" : "square"
-  );
-  const [themeId, setThemeId] = useState<ShareCardThemeId>(() =>
-    resolvedMode === "light" ? "emerald-light" : "midnight-dark"
-  );
+  const [aspectRatioId, setAspectRatioId] = useState<ShareAspectRatioId>(() => {
+    const saved = initialSaved.aspectRatioId;
+    if (saved && SHARE_ASPECT_RATIOS.some((r) => r.id === saved)) return saved;
+    return isMobile ? "portrait" : "square";
+  });
+  const [themeId, setThemeId] = useState<ShareCardThemeId>(() => {
+    const saved = initialSaved.themeId;
+    if (saved && SHARE_CARD_THEMES.some((t) => t.id === saved)) return saved;
+    return resolvedMode === "light" ? "emerald-light" : "midnight-dark";
+  });
   const [contentOptions, setContentOptions] = useState<VerseShareContentOptions>(() => {
+    const savedContent = initialSaved.contentOptions;
     const hasEnglish = Boolean(translations.englishText);
     const hasUrdu = Boolean(translations.urduText);
 
@@ -148,14 +190,37 @@ function ShareVerseModalInner({
         : false;
 
     return {
-      includeArabic: true,
-      includeEnglish: preferEnglish || (!preferUrdu && hasEnglish && language !== "urdu"),
-      includeUrdu: preferUrdu || (!preferEnglish && hasUrdu && language === "urdu"),
-      includeReference: true,
-      includeWatermark: true,
-      arabicScript: prefs.quranScript || "uthmani",
+      includeArabic:
+        typeof savedContent?.includeArabic === "boolean" ? savedContent.includeArabic : true,
+      includeEnglish:
+        typeof savedContent?.includeEnglish === "boolean"
+          ? savedContent.includeEnglish
+          : preferEnglish || (!preferUrdu && hasEnglish && language !== "urdu"),
+      includeUrdu:
+        typeof savedContent?.includeUrdu === "boolean"
+          ? savedContent.includeUrdu
+          : preferUrdu || (!preferEnglish && hasUrdu && language === "urdu"),
+      includeReference:
+        typeof savedContent?.includeReference === "boolean" ? savedContent.includeReference : true,
+      includeWatermark:
+        typeof savedContent?.includeWatermark === "boolean" ? savedContent.includeWatermark : true,
+      arabicScript:
+        savedContent?.arabicScript === "indopak" || savedContent?.arabicScript === "uthmani"
+          ? savedContent.arabicScript
+          : prefs.quranScript || "uthmani",
     };
   });
+
+  // Persist share studio settings across sessions on both desktop and mobile
+  useEffect(() => {
+    savePersistedSharePrefs({
+      mode,
+      includeTextWithImage,
+      aspectRatioId,
+      themeId,
+      contentOptions,
+    });
+  }, [mode, includeTextWithImage, aspectRatioId, themeId, contentOptions]);
 
   const [renderState, setRenderState] = useState<{
     key: string;

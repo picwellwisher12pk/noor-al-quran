@@ -406,10 +406,13 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
         let settled = false;
         let unlistenTauri: (() => void) | null = null;
         let timeoutId: ReturnType<typeof setTimeout> | null = null;
+        let pollTimerId: ReturnType<typeof setInterval> | null = null;
 
         const cleanup = () => {
           if (timeoutId) clearTimeout(timeoutId);
+          if (pollTimerId) clearInterval(pollTimerId);
           window.removeEventListener("naq:oauth-callback", handleDomCallback as EventListener);
+          window.removeEventListener("focus", checkPendingAndroidBridge);
           document.removeEventListener("visibilitychange", checkPendingAndroidBridge);
           if (unlistenTauri) {
             try {
@@ -446,9 +449,11 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
           try {
             await completeOAuthLogin(String(payload.access_token), payload.expires_in);
             resolve();
-          } catch (err) {
+          } catch (err: any) {
             console.error("Failed post-auth profile fetch / sync:", err);
-            reject(err);
+            const msg = err?.message || "Failed to finish Google Sign-In.";
+            setSyncError(msg);
+            reject(err instanceof Error ? err : new Error(msg));
           }
         };
 
@@ -457,7 +462,8 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
         };
 
         const checkPendingAndroidBridge = () => {
-          if (document.visibilityState !== "visible") return;
+          if (settled) return;
+          if (document.visibilityState && document.visibilityState !== "visible") return;
           try {
             const raw = win.__NAQ_ANDROID__?.consumePendingOAuthCallback?.();
             if (raw) {
@@ -467,7 +473,11 @@ export function GoogleAuthProvider({ children }: { children: React.ReactNode }) 
         };
 
         window.addEventListener("naq:oauth-callback", handleDomCallback as EventListener);
+        window.addEventListener("focus", checkPendingAndroidBridge);
         document.addEventListener("visibilitychange", checkPendingAndroidBridge);
+        if (win.__NAQ_ANDROID__?.consumePendingOAuthCallback) {
+          pollTimerId = setInterval(checkPendingAndroidBridge, 1000);
+        }
 
         listen<Record<string, any>>("oauth-callback", (event) => {
           void handlePayload(event.payload);

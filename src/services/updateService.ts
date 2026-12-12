@@ -242,15 +242,12 @@ export async function installUpdateInApp(
     }
   }
 
-  // 2. Android (and Desktop fallback): Download directly inside the app via Rust and open native installer
+  // 2. Android (and Desktop fallback): Download directly inside the app and open native installer
   if (!updateInfo.targetAsset) {
     throw new Error(
       `The ${updateInfo.detectedPlatformName} installer for v${updateInfo.latestVersion} is still building on GitHub. Please try again in a few minutes.`
     );
   }
-
-  const { invoke } = await import("@tauri-apps/api/core");
-  const { listen } = await import("@tauri-apps/api/event");
 
   const fileName =
     updateInfo.targetAsset.name ||
@@ -261,6 +258,22 @@ export async function installUpdateInApp(
       : platform === "mac"
       ? `Noor-Al-Quran-v${updateInfo.latestVersion}.dmg`
       : `Noor-Al-Quran-v${updateInfo.latestVersion}.AppImage`);
+
+  if (platform === "android" && typeof window !== "undefined") {
+    const androidBridge = (window as any).__NAQ_ANDROID__;
+    if (androidBridge?.downloadAndInstallApk) {
+      const filePath = await downloadApkViaAndroidBridge(
+        androidBridge,
+        updateInfo.targetDownloadUrl,
+        fileName,
+        onProgress
+      );
+      return { method: "native-package", needsRestart: false, filePath };
+    }
+  }
+
+  const { invoke } = await import("@tauri-apps/api/core");
+  const { listen } = await import("@tauri-apps/api/event");
 
   const unlisten = await listen<UpdateDownloadProgress>("update-download-progress", (event) => {
     onProgress?.(event.payload);
@@ -275,6 +288,81 @@ export async function installUpdateInApp(
   } finally {
     unlisten();
   }
+}
+
+function downloadApkViaAndroidBridge(
+  bridge: { downloadAndInstallApk: (requestId: string, url: string, fileName: string) => void },
+  url: string,
+  fileName: string,
+  onProgress?: (progress: UpdateDownloadProgress) => void
+): Promise<string> {
+  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  return new Promise<string>((resolve, reject) => {
+    let settled = false;
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      window.removeEventListener("naq:update-download-progress", onProgressEvent as EventListener);
+      window.removeEventListener("naq:update-download-complete", onCompleteEvent as EventListener);
+      window.removeEventListener("naq:update-download-error", onErrorEvent as EventListener);
+    };
+
+    const resetStallTimer = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error("Download stalled with no data received. Please check your connection and retry."));
+      }, 45_000);
+    };
+
+    const onProgressEvent = (
+      ev: CustomEvent<{ id: string; downloaded: number; total?: number; percent?: number }>
+    ) => {
+      const d = ev.detail;
+      if (!d || d.id !== requestId || settled) return;
+      resetStallTimer();
+      onProgress?.({
+        downloaded: d.downloaded ?? 0,
+        total: d.total,
+        percent: d.percent,
+      });
+    };
+
+    const onCompleteEvent = (ev: CustomEvent<{ id: string; filePath?: string }>) => {
+      const d = ev.detail;
+      if (!d || d.id !== requestId || settled) return;
+      settled = true;
+      cleanup();
+      resolve(d.filePath || "");
+    };
+
+    const onErrorEvent = (ev: CustomEvent<{ id: string; error?: string }>) => {
+      const d = ev.detail;
+      if (!d || d.id !== requestId || settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(d.error || "Failed to download APK update."));
+    };
+
+    window.addEventListener("naq:update-download-progress", onProgressEvent as EventListener);
+    window.addEventListener("naq:update-download-complete", onCompleteEvent as EventListener);
+    window.addEventListener("naq:update-download-error", onErrorEvent as EventListener);
+
+    resetStallTimer();
+    try {
+      bridge.downloadAndInstallApk(requestId, url, fileName);
+    } catch (err: any) {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(new Error(err?.message || "Failed to start Android APK download."));
+      }
+    }
+  });
 }
 
 /**

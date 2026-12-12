@@ -84,6 +84,7 @@ export function VerseItem({
   const [isSajdahDone, setIsSajdahDone] = useState(false);
   const verseRef = useRef<HTMLDivElement>(null);
   const hasLoggedPlaybackRef = useRef(false);
+  const wasCurrentPlayingRef = useRef(false);
 
   useEffect(() => {
     if (!sajdahInfo) return;
@@ -167,13 +168,15 @@ export function VerseItem({
   useEffect(() => {
     if (!isCurrentPlaying) {
       hasLoggedPlaybackRef.current = false;
+      wasCurrentPlayingRef.current = false;
     }
   }, [isCurrentPlaying]);
 
-  // Update active ayah and reading progress when this verse starts playing
-  // (Gentle viewport centering is coordinated intelligently by SurahReader)
+  // Update active ayah and reading progress ONLY when this verse transitions into active playback
+  // (Prevents re-running on unrelated context re-renders when user taps another verse card)
   useEffect(() => {
-    if (!isCurrentPlaying) return;
+    if (!isCurrentPlaying || wasCurrentPlayingRef.current) return;
+    wasCurrentPlayingRef.current = true;
 
     setActiveAyahFromPlayback(verse.verse_key, activeArabicText);
 
@@ -553,6 +556,35 @@ export function VerseItem({
           {verseNotes.length > 0 && (
             <StickyNote className="h-3.5 w-3.5 fill-amber-500/40 text-amber-600 dark:text-amber-400" />
           )}
+          {/* Mobile Quick Play / Pause Button (always accessible on every verse card) */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handlePlayToggle();
+            }}
+            disabled={isVerseLoading}
+            aria-label={
+              isVerseLoading
+                ? "Loading recitation audio"
+                : (isCurrentPlaying || (isTargetVerse && isPlayingBismillah)) && isPlaying
+                ? "Pause verse"
+                : "Play verse"
+            }
+            className={`sm:hidden p-1.5 rounded-lg transition-colors cursor-pointer ${
+              (isCurrentPlaying || (isTargetVerse && isPlayingBismillah)) && isPlaying
+                ? "bg-[var(--primary)] text-white shadow-2xs"
+                : "text-[var(--primary)] hover:bg-[var(--primary)]/15"
+            }`}
+          >
+            {isVerseLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (isCurrentPlaying || (isTargetVerse && isPlayingBismillah)) && isPlaying ? (
+              <Pause className="h-4 w-4" />
+            ) : (
+              <Play className="h-4 w-4" />
+            )}
+          </button>
           <button
             type="button"
             onClick={(e) => {

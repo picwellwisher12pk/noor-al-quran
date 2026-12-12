@@ -45,7 +45,7 @@ export function AudioPlayerBar() {
     stopAudio,
   } = useAudio();
 
-  const { chapters } = useDesktopWorkspace();
+  const { chapters, activeChapterId } = useDesktopWorkspace();
   const { isUrdu } = useLanguage();
 
   if (!currentVerseKey && !isPlaying && !isPlayingTranslation) return null;
@@ -55,6 +55,7 @@ export function AudioPlayerBar() {
   const verseNum = Number(rawVerseNum) || 1;
   const chapter = chapters.find((c) => c.id === chapterId);
   const surahName = chapter?.name_simple ?? `Surah ${chapterId}`;
+  const isSameAsActiveSurah = chapterId === activeChapterId;
 
   const isTranslationStream = activeStream === "translation";
   const activeCurrentTime = isTranslationStream ? translationCurrentTime : currentTime;
@@ -107,7 +108,13 @@ export function AudioPlayerBar() {
           </div>
           <div className="min-w-0 leading-tight">
             <div className="text-[11px] font-semibold text-[var(--foreground)] truncate max-w-[140px]">
-              {isPlayingBismillah
+              {isSameAsActiveSurah
+                ? isPlayingBismillah
+                  ? "Bismillah"
+                  : isUrdu
+                  ? `آیت ${verseNum}`
+                  : `Ayah ${verseNum}`
+                : isPlayingBismillah
                 ? `Bismillah • ${surahName}`
                 : `${surahName} : ${verseNum}`}
             </div>

@@ -79,8 +79,6 @@ export function MobileAyahActionDock({
       : null;
   if (!activeKey) return null;
 
-  const isAudioBarVisible = Boolean(currentVerseKey || isPlaying || isPlayingTranslation);
-
   const currentVerse = verses.find((v) => v.verse_key === activeKey);
   const sajdahInfo = getSajdahInfo(activeKey);
   const isCurrentPlaying = currentVerseKey === activeKey;
@@ -160,14 +158,9 @@ export function MobileAyahActionDock({
 
   return (
     <div
-      className="md:hidden fixed z-40 inset-x-3 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 touch-manipulation"
-      style={{
-        bottom: isAudioBarVisible
-          ? "calc(68px + var(--safe-bottom, 0px))"
-          : "calc(16px + var(--safe-bottom, 0px))",
-      }}
+      className="md:hidden fixed z-40 inset-x-0 bottom-0 pb-[var(--safe-bottom,0px)] bg-[var(--surface-raised)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] shadow-lg transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 touch-manipulation"
     >
-      <div className="mx-auto max-w-md rounded-2xl bg-[var(--surface-raised)]/95 backdrop-blur-md border border-[var(--card-border)] shadow-xl p-2.5 flex items-center justify-between gap-1 text-[var(--foreground)]">
+      <div className="w-full h-14 px-2.5 flex items-center justify-between gap-1 text-[var(--foreground)]">
         {/* Ayah Badge */}
         <div className="flex items-center gap-1.5 pl-1 shrink-0">
           <span className="flex items-center justify-center px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-xs">
