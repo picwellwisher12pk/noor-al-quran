@@ -30,6 +30,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! تو ہی میرا رب ہے، تیرے سوا کوئی معبود نہیں۔ تو نے مجھے پیدا کیا اور میں تیرا بندہ ہوں، اور میں اپنی استطاعت کے مطابق تیرے عہد اور وعدے پر قائم ہوں۔ میں اپنے کیے ہوئے برے اعمال کے شر سے تیری پناہ مانگتا ہوں، مجھ پر تیری نعمتوں کا اقرار کرتا ہوں اور اپنے گناہوں کا اعتراف کرتا ہوں، پس مجھے بخش دے کیونکہ تیرے سوا گناہوں کو کوئی معاف نہیں کر سکتا۔",
     reference: "Sahih al-Bukhari 6306",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/79.mp3",
     recommendedCount: 1,
     virtueEn: "Whoever recites it with conviction in the morning or evening and passes away that day/night enters Paradise.",
     virtueUr: "جو شخص یقین کے ساتھ صبح یا شام پڑھے اور اس دن یا رات وفات پا جائے تو جنت میں داخل ہوگا۔",
@@ -48,6 +49,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اس اللہ کے نام سے جس کے نام کی برکت سے زمین و آسمان کی کوئی چیز نقصان نہیں پہنچا سکتی، اور وہ خوب سننے والا، خوب جاننے والا ہے۔",
     reference: "Sunan Abi Dawud 5088, Jami` at-Tirmidhi 3388",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/86.mp3",
     recommendedCount: 3,
   },
   {
@@ -64,6 +66,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "میرے لیے اللہ ہی کافی ہے، اس کے سوا کوئی معبود نہیں، اسی پر میں نے بھروسہ کیا اور وہ عرشِ عظیم کا مالک ہے۔",
     reference: "Surah At-Tawbah 9:129, Sunan Abi Dawud 5081",
+    verseKey: "9:129",
     recommendedCount: 7,
   },
   {
@@ -80,6 +83,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "میں اللہ کے رب ہونے پر، اسلام کے دین ہونے پر، اور محمد ﷺ کے نبی ہونے پر راضی ہوں۔",
     reference: "Sunan Abi Dawud 5072, Jami` at-Tirmidhi 3389",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/87.mp3",
     recommendedCount: 3,
   },
   {
@@ -96,6 +100,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! میں تجھ سے نفع بخش علم، پاکیزہ رزق اور مقبول عمل کا سوال کرتا ہوں۔",
     reference: "Sunan Ibn Majah 925",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/95.mp3",
     recommendedCount: 1,
   },
   {
@@ -112,6 +117,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "ہم نے صبح کی اور اللہ ہی کی بادشاہت نے صبح کی، اور تمام تعریفیں اللہ کے لیے ہیں، اللہ کے سوا کوئی معبود نہیں، وہ اکیلا ہے اس کا کوئی شریک نہیں، اسی کی بادشاہت اور اسی کی تعریف ہے اور وہ ہر چیز پر قادر ہے۔",
     reference: "Sahih Muslim 2723",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/77.mp3",
     recommendedCount: 1,
   },
   {
@@ -128,6 +134,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! میرے بدن میں عافیت عطا فرما، اے اللہ! میری سماعت میں عافیت عطا فرما، اے اللہ! میری بینائی میں عافیت عطا فرما، تیرے سوا کوئی معبود نہیں۔",
     reference: "Sunan Abi Dawud 5090",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/82.mp3",
     recommendedCount: 3,
   },
   {
@@ -144,6 +151,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے زندہ و جاوید، اے سب کو تھامنے والے! تیری رحمت کے وسیلے سے مدد مانگتا ہوں، میرے تمام کام سنوار دے اور پلک جھپکنے کے برابر بھی مجھے میرے نفس کے سپرد نہ فرما۔",
     reference: "An-Nasa'i al-Kubra 10405, Al-Hakim 2000",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/88.mp3",
     recommendedCount: 1,
   },
 
@@ -162,6 +170,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "تمام تعریفیں اس اللہ کے لیے ہیں جس نے ہمیں موت (نیند) کے بعد زندگی عطا فرمائی اور اسی کی طرف لوٹ کر جانا ہے۔",
     reference: "Sahih al-Bukhari 6312",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/1.mp3",
   },
   {
     id: "before_sleeping",
@@ -173,6 +182,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationEn: "In Your name, O Allah, I die and I live.",
     translationUr: "اے اللہ! تیرے ہی نام کے ساتھ میں مرتا ہوں (سوتا ہوں) اور جیتا ہوں (جاگتا ہوں)۔",
     reference: "Sahih al-Bukhari 6314",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/105.mp3",
   },
   {
     id: "entering_restroom",
@@ -188,6 +198,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! میں خبیث جنوں اور خبیث جنیوں سے تیری پناہ مانگتا ہوں۔",
     reference: "Sahih al-Bukhari 142, Sahih Muslim 375",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/10.mp3",
   },
   {
     id: "leaving_restroom",
@@ -199,6 +210,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationEn: "I seek Your forgiveness (O Allah).",
     translationUr: "اے اللہ! میں تیری بخشش مانگتا ہوں۔",
     reference: "Sunan Abi Dawud 30, Jami` at-Tirmidhi 7",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/11.mp3",
   },
   {
     id: "before_eating",
@@ -210,6 +222,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationEn: "In the name of Allah. (If forgotten at the start: In the name of Allah at its beginning and its end.)",
     translationUr: "اللہ کے نام سے شروع کرتا ہوں۔ (بھول جائیں تو: بِسْمِ اللَّهِ أَوَّلَهُ وَآخِرَهُ پڑھیں)",
     reference: "Sahih al-Bukhari 5376, Sunan Abi Dawud 3767",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/76.mp3",
   },
   {
     id: "after_eating",
@@ -225,6 +238,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "تمام تعریفیں اس اللہ کے لیے ہیں جس نے مجھے یہ کھلایا اور میری کسی طاقت و قوت کے بغیر مجھے یہ رزق عطا فرمایا۔",
     reference: "Sunan Abi Dawud 4023, Jami` at-Tirmidhi 3458",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/180.mp3",
   },
   {
     id: "leaving_home",
@@ -240,6 +254,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اللہ کے نام سے، میں نے اللہ پر بھروسہ کیا، اور گناہوں سے بچنے اور نیکی کرنے کی طاقت صرف اللہ ہی کی توفیق سے ہے۔",
     reference: "Sunan Abi Dawud 5095, Jami` at-Tirmidhi 3426",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/16.mp3",
   },
   {
     id: "entering_home",
@@ -255,6 +270,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اللہ کے نام سے ہم داخل ہوئے، اللہ کے نام سے ہم نکلے، اور اپنے رب اللہ ہی پر ہم نے بھروسہ کیا۔",
     reference: "Sunan Abi Dawud 5096",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/9.mp3",
   },
   {
     id: "entering_masjid",
@@ -266,6 +282,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationEn: "O Allah, open for me the doors of Your mercy.",
     translationUr: "اے اللہ! میرے لیے اپنی رحمت کے دروازے کھول دے۔",
     reference: "Sahih Muslim 713",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/20.mp3",
   },
   {
     id: "leaving_masjid",
@@ -277,6 +294,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationEn: "O Allah, I ask You from Your bounty.",
     translationUr: "اے اللہ! میں تجھ سے تیرے فضل کا سوال کرتا ہوں۔",
     reference: "Sahih Muslim 713",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/21.mp3",
   },
   {
     id: "travel_dua",
@@ -292,6 +310,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "پاک ہے وہ ذات جس نے اس سواری کو ہمارے تابع کر دیا حالانکہ ہم اسے قابو میں لانے والے نہ تھے، اور بے شک ہمیں اپنے رب کی طرف لوٹ کر جانا ہے۔",
     reference: "Surah Az-Zukhruf 43:13-14, Sahih Muslim 1342",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/206.mp3",
   },
   {
     id: "when_it_rains",
@@ -303,6 +322,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationEn: "O Allah, make it a beneficial downpour.",
     translationUr: "اے اللہ! اسے نفع بخش بارش بنا دے۔",
     reference: "Sahih al-Bukhari 1032",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/172.mp3",
   },
   {
     id: "breaking_fast_iftar",
@@ -318,6 +338,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "پیاس بجھ گئی، رگیں تر ہو گئیں اور ان شاء اللہ اجر ثابت ہو گیا۔",
     reference: "Sunan Abi Dawud 2357",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/176.mp3",
   },
 
   // ── Prayer & Istighfar ─────────────────────────────────────────────────────
@@ -335,6 +356,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! تو پاک ہے اپنی تعریف کے ساتھ، تیرا نام برکت والا ہے، تیری شان بہت بلند ہے اور تیرے سوا کوئی معبود نہیں۔",
     reference: "Sunan Abi Dawud 776, Jami` at-Tirmidhi 243",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/28.mp3",
   },
   {
     id: "after_adhan",
@@ -350,6 +372,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ، اس کامل پکار اور قائم ہونے والی نماز کے رب! محمد ﷺ کو وسیلہ اور فضیلت عطا فرما، اور انہیں اس مقامِ محمود پر فائز فرما جس کا تو نے ان سے وعدہ فرمایا ہے۔",
     reference: "Sahih al-Bukhari 614",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/25.mp3",
   },
   {
     id: "after_salah_dhikr",
@@ -365,6 +388,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! اپنے ذکر، اپنے شکر اور اپنی بہترین عبادت پر میری مدد فرما۔",
     reference: "Sunan Abi Dawud 1522, An-Nasa'i 1303",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/59.mp3",
   },
   {
     id: "ayat_ul_kursi",
@@ -380,6 +404,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اللہ وہ ہے جس کے سوا کوئی معبود نہیں، وہ زندہ ہے، سب کا تھامنے والا ہے، اسے نہ اونگھ آتی ہے نہ نیند...",
     reference: "Surah Al-Baqarah 2:255, An-Nasa'i al-Kubra 9928",
+    verseKey: "2:255",
   },
   {
     id: "dua_between_sujood",
@@ -410,6 +435,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! میں جہنم کے عذاب سے، قبر کے عذاب سے، زندگی اور موت کے فتنے سے، اور مسیح دجال کے فتنے کے شر سے تیری پناہ مانگتا ہوں۔",
     reference: "Sahih Muslim 588",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/55.mp3",
   },
   {
     id: "rabbighfir_li_repentance",
@@ -425,6 +451,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے میرے رب! مجھے بخش دے اور میری توبہ قبول فرما، بے شک تو ہی بہت توبہ قبول کرنے والا، نہایت رحم والا ہے۔",
     reference: "Sunan Abi Dawud 1516, Jami` at-Tirmidhi 3434",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/195.mp3",
     recommendedCount: 100,
   },
 
@@ -443,6 +470,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! میں تیری پناہ مانگتا ہوں فکر و غم سے، عاجزی و سستی سے، بخل و بزدلی سے، قرض کے بوجھ سے اور لوگوں کے غلبے سے۔",
     reference: "Sahih al-Bukhari 6369",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/121.mp3",
   },
   {
     id: "dua_of_yunus",
@@ -458,6 +486,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "تیرے سوا کوئی معبود نہیں، تو پاک ہے، بے شک میں ہی قصورواروں میں سے تھا۔",
     reference: "Surah Al-Anbiya 21:87, Jami` at-Tirmidhi 3505",
+    verseKey: "21:87",
     recommendedCount: 100,
   },
   {
@@ -474,6 +503,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے اللہ! کوئی چیز آسان نہیں مگر جسے تو آسان کر دے، اور جب تو چاہے مشکل کو بھی آسان کر دیتا ہے۔",
     reference: "Sahih Ibn Hibban 974",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/139.mp3",
   },
   {
     id: "healing_the_sick",
@@ -504,6 +534,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "میں اللہ کے کامل کلمات کی پناہ مانگتا ہوں ہر اس چیز کے شر سے جو اس نے پیدا کی۔",
     reference: "Sahih Muslim 2708",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/97.mp3",
     recommendedCount: 3,
   },
   {
@@ -520,6 +551,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "بے شک ہم اللہ ہی کے ہیں اور اسی کی طرف لوٹ کر جانے والے ہیں۔ اے اللہ! مجھے میری اس مصیبت پر اجر عطا فرما اور مجھے اس سے بہتر نعم البدل عطا فرما۔",
     reference: "Sahih Muslim 918",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/154.mp3",
   },
   {
     id: "laylatul_qadr_pardon",
@@ -568,6 +600,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! ہمیں دنیا میں بھی بھلائی عطا فرما اور آخرت میں بھی بھلائی عطا فرما اور ہمیں آگ کے عذاب سے بچا۔",
     reference: "Surah Al-Baqarah 2:201",
+    verseKey: "2:201",
   },
   {
     id: "rabbana_taqabbal",
@@ -583,6 +616,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! ہم سے یہ (خدمت و عبادت) قبول فرما، بے شک تو ہی خوب سننے والا، خوب جاننے والا ہے۔",
     reference: "Surah Al-Baqarah 2:127",
+    verseKey: "2:127",
   },
   {
     id: "rabbana_la_tuakhidhna",
@@ -598,6 +632,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! اگر ہم بھول جائیں یا خطا کر بیٹھیں تو ہماری گرفت نہ فرما۔ اے ہمارے رب! ہم پر وہ بوجھ نہ ڈال جو تو نے ہم سے پہلے لوگوں پر ڈالا تھا۔ اے ہمارے رب! ہم پر وہ بوجھ نہ ڈال جس کی ہم میں طاقت نہیں، اور ہم سے درگزر فرما، ہمیں بخش دے اور ہم پر رحم فرما۔ تو ہی ہمارا مولیٰ ہے، پس کافروں کے مقابلے میں ہماری مدد فرما۔",
     reference: "Surah Al-Baqarah 2:286",
+    verseKey: "2:286",
   },
   {
     id: "rabbana_la_tuzigh",
@@ -613,6 +648,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! ہمیں ہدایت دینے کے بعد ہمارے دلوں کو ٹیڑھا نہ کر اور ہمیں اپنے پاس سے رحمت عطا فرما، بے شک تو ہی بہت عطا فرمانے والا ہے۔",
     reference: "Surah Ali 'Imran 3:8",
+    verseKey: "3:8",
   },
   {
     id: "rabbana_zalamna",
@@ -628,6 +664,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! ہم نے اپنی جانوں پر ظلم کیا اور اگر تو نے ہمیں معاف نہ فرمایا اور ہم پر رحم نہ کیا تو ہم یقیناً نقصان اٹھانے والوں میں سے ہو جائیں گے۔",
     reference: "Surah Al-A'raf 7:23",
+    verseKey: "7:23",
   },
   {
     id: "rabbana_for_parents",
@@ -643,6 +680,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! مجھے، میرے والدین کو اور تمام مومنوں کو اس دن بخش دے جس دن حساب قائم ہوگا۔",
     reference: "Surah Ibrahim 14:41",
+    verseKey: "14:41",
   },
   {
     id: "rabbana_kahf_guidance",
@@ -658,6 +696,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! ہمیں اپنے پاس سے رحمت عطا فرما اور ہمارے معاملے میں ہمارے لیے بھلائی اور ہدایت کی راہ ہموار فرما۔",
     reference: "Surah Al-Kahf 18:10",
+    verseKey: "18:10",
   },
   {
     id: "rabbi_zidni_ilma",
@@ -669,6 +708,7 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationEn: "My Lord, increase me in knowledge.",
     translationUr: "اے میرے رب! میرے علم میں اضافہ فرما۔",
     reference: "Surah Ta-Ha 20:114",
+    verseKey: "20:114",
   },
   {
     id: "rabbishrah_li_sadri",
@@ -699,5 +739,6 @@ export const MASNOON_DUAS: MasnoonDua[] = [
     translationUr:
       "اے ہمارے رب! ہمیں ہماری بیویوں اور اولاد کی طرف سے آنکھوں کی ٹھنڈک عطا فرما اور ہمیں پرہیزگاروں کا پیشوا بنا۔",
     reference: "Surah Al-Furqan 25:74",
+    verseKey: "25:74",
   },
 ];

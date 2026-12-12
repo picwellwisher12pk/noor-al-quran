@@ -964,7 +964,9 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
               ? isActivePlayback || selectedAyahKey
                 ? "bottom-[calc(130px+var(--safe-bottom,0px))]"
                 : "bottom-[calc(20px+var(--safe-bottom,0px))]"
-              : "bottom-14"
+              : isActivePlayback || Boolean(currentVerseKey)
+              ? "bottom-22"
+              : "bottom-12"
           }`}
           title={isUrdu ? "اوپر جائیں" : "Scroll to Top"}
         >

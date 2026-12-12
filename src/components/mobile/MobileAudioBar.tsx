@@ -9,7 +9,6 @@ import {
   Pause,
   SkipForward,
   SkipBack,
-  X,
   Gauge,
   Repeat,
   Repeat1,
@@ -26,6 +25,7 @@ export function MobileAudioBar() {
     isPlayingBismillah,
     isPlayingTranslation,
     isTranslationLoading,
+    activeStream,
     currentVerseKey,
     currentReciter,
     currentTime,
@@ -36,13 +36,13 @@ export function MobileAudioBar() {
     repeatMode,
     togglePlayPause,
     toggleTranslationPlayPause,
+    switchAudioStream,
     playNextVerse,
     playPreviousVerse,
     seek,
     seekTranslation,
     setPlaybackRate,
     setRepeatMode,
-    stopAudio,
     reciters,
     setReciter,
   } = useAudio();
@@ -65,15 +65,14 @@ export function MobileAudioBar() {
   const surahName = chapter?.name_simple ?? `Surah ${chapterId}`;
   const versesCount = chapter?.verses_count ?? null;
 
-  const activeCurrentTime = isPlayingTranslation ? translationCurrentTime : currentTime;
-  const activeDuration = isPlayingTranslation ? translationDuration : duration;
-  const activeLoading = isPlayingTranslation ? isTranslationLoading : isLoading;
+  const isTranslationStream = activeStream === "translation";
+  const activeCurrentTime = isTranslationStream ? translationCurrentTime : currentTime;
+  const activeDuration = isTranslationStream ? translationDuration : duration;
+  const activeLoading = isTranslationStream ? isTranslationLoading : isLoading;
   const activePlaying = isPlaying || isPlayingTranslation;
 
-  const progressPercent = activeDuration > 0 ? (activeCurrentTime / activeDuration) * 100 : 0;
-
   const handleActiveToggle = () => {
-    if (isPlayingTranslation) {
+    if (isTranslationStream) {
       toggleTranslationPlayPause();
     } else {
       togglePlayPause();
@@ -81,12 +80,14 @@ export function MobileAudioBar() {
   };
 
   const handleSeek = (time: number) => {
-    if (isPlayingTranslation) {
+    if (isTranslationStream) {
       seekTranslation(time);
     } else {
       seek(time);
     }
   };
+
+  const progressPercent = activeDuration > 0 ? (activeCurrentTime / activeDuration) * 100 : 0;
 
   // Reciter initials badge text
   const reciterInitials =
@@ -153,7 +154,7 @@ export function MobileAudioBar() {
                 {isPlayingBismillah ? "Bismillah • " : ""}
                 Ayah {verseNum}
                 {versesCount ? ` of ${versesCount}` : ""} •{" "}
-                {currentReciter?.reciter_name ?? "Reciter"}
+                {isTranslationStream ? "Translation" : currentReciter?.reciter_name ?? "Reciter"}
               </div>
             </div>
           </button>
@@ -252,6 +253,31 @@ export function MobileAudioBar() {
               </div>
               <div className="text-xs text-[var(--muted-foreground)]">
                 {currentReciter?.reciter_name} ({currentReciter?.style})
+              </div>
+              {/* Clickable Arabic / Translation Stream Toggle */}
+              <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--border-subtle)] text-[11px] font-semibold mt-1">
+                <button
+                  type="button"
+                  onClick={() => switchAudioStream("arabic")}
+                  className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                    !isTranslationStream
+                      ? "bg-[var(--primary)] text-white shadow-2xs"
+                      : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  Arabic
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchAudioStream("translation")}
+                  className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                    isTranslationStream
+                      ? "bg-[var(--primary)] text-white shadow-2xs"
+                      : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  Translation
+                </button>
               </div>
             </div>
 

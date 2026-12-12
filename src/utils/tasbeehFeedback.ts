@@ -94,16 +94,16 @@ export function triggerTasbeehHaptic(enabled: boolean, isCycleComplete = false):
     const androidBridge = (window as unknown as { __NAQ_ANDROID__?: NaqAndroidBridge }).__NAQ_ANDROID__;
     if (androidBridge && typeof androidBridge.vibrate === "function") {
       if (isCycleComplete) {
-        androidBridge.vibrate(60);
+        androidBridge.vibrate(70);
         setTimeout(() => {
           try {
-            androidBridge.vibrate?.(80);
+            androidBridge.vibrate?.(95);
           } catch {
             // Ignore secondary pulse error
           }
-        }, 110);
+        }, 120);
       } else {
-        androidBridge.vibrate(30);
+        androidBridge.vibrate(45);
       }
       return;
     }
@@ -113,7 +113,7 @@ export function triggerTasbeehHaptic(enabled: boolean, isCycleComplete = false):
 
   if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
   try {
-    navigator.vibrate(isCycleComplete ? [45, 55, 65] : 30);
+    navigator.vibrate(isCycleComplete ? [60, 70, 90] : 45);
   } catch {
     // Ignore vibration errors
   }

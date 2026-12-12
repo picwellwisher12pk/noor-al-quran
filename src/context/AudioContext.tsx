@@ -10,6 +10,7 @@ import { ReadingPreferencesContext } from "@/context/ReadingPreferencesContext";
 import { LanguageContext } from "@/context/LanguageContext";
 
 export type RepeatMode = "none" | "verse" | "infinite";
+export type AudioStreamMode = "arabic" | "translation";
 
 export interface PlayVerseOptions {
   skipBismillah?: boolean;
@@ -21,6 +22,7 @@ interface AudioContextType {
   isPlayingBismillah: boolean;
   isPlayingTranslation: boolean;
   isTranslationLoading: boolean;
+  activeStream: AudioStreamMode;
   currentVerseKey: string | null;
   currentChapterId: number | null;
   currentReciter: Reciter | null;
@@ -37,6 +39,7 @@ interface AudioContextType {
   playWord: (audioUrl: string) => void;
   togglePlayPause: () => void;
   toggleTranslationPlayPause: () => void;
+  switchAudioStream: (stream: AudioStreamMode) => void;
   playNextVerse: () => void;
   playPreviousVerse: () => void;
   seek: (time: number) => void;
@@ -50,12 +53,15 @@ interface AudioContextType {
 
 const AudioContext = createContext<AudioContextType | undefined>(undefined);
 
+const PLAYBACK_RATE_STORAGE_KEY = "naq_playback_rate_v1";
+
 export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isPlayingBismillah, setIsPlayingBismillah] = useState(false);
   const [isPlayingTranslation, setIsPlayingTranslation] = useState(false);
   const [isTranslationLoading, setIsTranslationLoading] = useState(false);
+  const [activeStream, setActiveStream] = useState<AudioStreamMode>("arabic");
   const [currentVerseKey, setCurrentVerseKey] = useState<string | null>(null);
   const [currentChapterId, setCurrentChapterId] = useState<number | null>(null);
   const [reciters, setReciters] = useState<Reciter[]>([]);
@@ -121,6 +127,26 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     playbackRateRef.current = playbackRate;
   }, [playbackRate]);
+
+  // Load persisted global playback speed on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY);
+      if (saved) {
+        const parsed = Number(saved);
+        if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2.5) {
+          queueMicrotask(() => {
+            setPlaybackRateState(parsed);
+            playbackRateRef.current = parsed;
+            if (audioRef.current) audioRef.current.playbackRate = parsed;
+            if (translationAudioRef.current) translationAudioRef.current.playbackRate = parsed;
+          });
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -220,6 +246,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
       setIsPlaying(true);
       isPlayingRef.current = true;
+      setActiveStream("arabic");
     };
 
     const handlePause = () => {
@@ -272,6 +299,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       setIsTranslationLoading(false);
       setIsPlayingTranslation(true);
       isPlayingTranslationRef.current = true;
+      setActiveStream("translation");
     };
 
     const handleTrPause = () => {
@@ -476,6 +504,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     currentVerseKeyRef.current = verseKey;
     setIsPlayingTranslation(false);
     isPlayingTranslationRef.current = false;
+    setActiveStream("arabic");
     setCurrentTime(0);
     setDuration(0);
     setTranslationCurrentTime(0);
@@ -602,6 +631,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const togglePlayPause = () => {
     if (!audioRef.current) return;
+    if (!isPlayingRef.current) {
+      setActiveStream("arabic");
+    }
     if (isPlayingRef.current) {
       audioRef.current.pause();
       setIsPlaying(false);
@@ -632,6 +664,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       setIsPlayingTranslation(false);
       isPlayingTranslationRef.current = false;
     } else {
+      setActiveStream("translation");
       // Pause Arabic recitation if it was playing so both don't overlap
       if (audioRef.current && isPlayingRef.current) {
         audioRef.current.pause();
@@ -664,6 +697,20 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             isPlayingTranslationRef.current = true;
           }).catch(console.error);
         }
+      }
+    }
+  };
+
+  const switchAudioStream = (stream: AudioStreamMode) => {
+    if (stream === "translation") {
+      setActiveStream("translation");
+      if (!isPlayingTranslationRef.current) {
+        toggleTranslationPlayPause();
+      }
+    } else {
+      setActiveStream("arabic");
+      if (!isPlayingRef.current) {
+        togglePlayPause();
       }
     }
   };
@@ -756,6 +803,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const setPlaybackRate = (rate: number) => {
     setPlaybackRateState(rate);
     playbackRateRef.current = rate;
+    try {
+      localStorage.setItem(PLAYBACK_RATE_STORAGE_KEY, String(rate));
+      window.dispatchEvent(new Event("naq:local-data-changed"));
+    } catch {
+      // Ignore storage errors
+    }
     if (audioRef.current) {
       audioRef.current.playbackRate = rate;
     }
@@ -795,6 +848,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     bismillahTargetRef.current = null;
     setIsPlayingTranslation(false);
     isPlayingTranslationRef.current = false;
+    setActiveStream("arabic");
     setCurrentTime(0);
     setTranslationCurrentTime(0);
     setCurrentVerseKey(null);
@@ -809,6 +863,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         isPlayingBismillah,
         isPlayingTranslation,
         isTranslationLoading,
+        activeStream,
         currentVerseKey,
         currentChapterId,
         currentReciter,
@@ -825,6 +880,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         playWord,
         togglePlayPause,
         toggleTranslationPlayPause,
+        switchAudioStream,
         playNextVerse,
         playPreviousVerse,
         seek,

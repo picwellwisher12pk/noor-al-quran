@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -12,16 +12,22 @@ import {
   Repeat,
   Eye,
   EyeOff,
+  Play,
+  Square,
+  Loader2,
 } from "lucide-react";
 import { DUA_CATEGORIES, MASNOON_DUAS } from "@/data/masnoonDuas";
 import { DuaCategory, MasnoonDua } from "@/types/duas";
 import { useLanguage } from "@/context/LanguageContext";
 import { useReadingPreferences } from "@/context/ReadingPreferencesContext";
+import { useAudio } from "@/context/AudioContext";
+import { fetchVerseAudioUrl } from "@/services/quranApi";
 import { loadFavoriteDuaIds, saveFavoriteDuaIds } from "@/services/tasbeehStorage";
 
 export function DuasHub() {
   const { isUrdu, isEnglish, isBilingual } = useLanguage();
   const { prefs } = useReadingPreferences();
+  const { currentReciter, playbackRate } = useAudio();
   const showEnglish = prefs.showTranslation && (isEnglish || isBilingual);
   const showUrdu = prefs.showUrduTranslation && (isUrdu || isBilingual);
   const effectiveShowUrdu = showUrdu || (!showEnglish && isUrdu);
@@ -31,6 +37,126 @@ export function DuasHub() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [showTransliteration, setShowTransliteration] = useState(prefs.showTransliteration);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopDuaAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore speechSynthesis cancel errors
+      }
+    }
+    setPlayingId(null);
+    setLoadingAudioId(null);
+  };
+
+  useEffect(() => {
+    return () => stopDuaAudio();
+  }, []);
+
+  const speakArabicDua = (dua: MasnoonDua) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setAudioNotice(
+        isUrdu
+          ? "اس ڈیوائس پر عربی آڈیو تلفظ دستیاب نہیں ہے۔"
+          : "Arabic speech pronunciation is not supported on this device."
+      );
+      setPlayingId(null);
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(dua.arabic);
+      utter.lang = "ar-SA";
+      utter.rate = 0.82;
+      const voices = window.speechSynthesis.getVoices();
+      const arVoice = voices.find((v) => v.lang.toLowerCase().startsWith("ar"));
+      if (arVoice) utter.voice = arVoice;
+
+      utter.onend = () => setPlayingId((curr) => (curr === dua.id ? null : curr));
+      utter.onerror = () => setPlayingId((curr) => (curr === dua.id ? null : curr));
+
+      setPlayingId(dua.id);
+      window.speechSynthesis.speak(utter);
+    } catch {
+      setPlayingId(null);
+    }
+  };
+
+  const handleTogglePlay = async (dua: MasnoonDua) => {
+    setAudioNotice(null);
+    if (playingId === dua.id || loadingAudioId === dua.id) {
+      stopDuaAudio();
+      return;
+    }
+
+    stopDuaAudio();
+
+    const playAudioUrl = async (url: string): Promise<boolean> => {
+      const audio = new Audio(url);
+      audio.playbackRate = playbackRate || 1;
+      audioRef.current = audio;
+      audio.onended = () => {
+        setPlayingId((curr) => (curr === dua.id ? null : curr));
+        audioRef.current = null;
+      };
+      audio.onerror = () => {
+        setPlayingId(null);
+        audioRef.current = null;
+        speakArabicDua(dua);
+      };
+      await audio.play();
+      setLoadingAudioId(null);
+      setPlayingId(dua.id);
+      return true;
+    };
+
+    // 1. Quranic dua: play verified Qari recitation
+    if (dua.verseKey) {
+      setLoadingAudioId(dua.id);
+      try {
+        const url = await fetchVerseAudioUrl(currentReciter?.id || 7, dua.verseKey);
+        if (url) {
+          await playAudioUrl(url);
+          return;
+        }
+      } catch {
+        // Fall through to audioUrl / offline TTS
+      } finally {
+        setLoadingAudioId((curr) => (curr === dua.id ? null : curr));
+      }
+    }
+
+    // 2. Sunnah/Hadith dua: play verified human Hisn al-Muslim recording
+    if (dua.audioUrl) {
+      setLoadingAudioId(dua.id);
+      try {
+        await playAudioUrl(dua.audioUrl);
+        return;
+      } catch {
+        // Fall through to offline TTS voice aid
+      } finally {
+        setLoadingAudioId((curr) => (curr === dua.id ? null : curr));
+      }
+    }
+
+    // 3. Offline / unavailable fallback: TTS Voice Aid
+    setAudioNotice(
+      isUrdu
+        ? "آف لائن / ریکارڈنگ دستیاب نہ ہونے کی وجہ سے وائس ایڈ (TTS) چلائی جا رہی ہے۔"
+        : "Using offline Voice Aid (TTS) as recording is unavailable."
+    );
+    speakArabicDua(dua);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -188,6 +314,11 @@ export function DuasHub() {
       </div>
 
       {/* Duas List */}
+      {audioNotice && (
+        <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium">
+          {audioNotice}
+        </div>
+      )}
       {filteredDuas.length === 0 ? (
         <div className="p-10 rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] text-center space-y-2">
           <Sparkles className="h-7 w-7 text-[var(--muted-foreground)] mx-auto opacity-60" />
@@ -233,6 +364,33 @@ export function DuasHub() {
                         {dua.recommendedCount}x
                       </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePlay(dua)}
+                      aria-label={playingId === dua.id ? "Stop recitation" : "Listen to supplication"}
+                      title={
+                        playingId === dua.id
+                          ? isUrdu
+                            ? "بند کریں"
+                            : "Stop"
+                          : isUrdu
+                          ? "سنیں (تلفظ)"
+                          : "Listen (Pronunciation)"
+                      }
+                      className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                        playingId === dua.id || loadingAudioId === dua.id
+                          ? "bg-[var(--primary)] border-[var(--primary)] text-white"
+                          : "bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--primary)] hover:border-[var(--primary)]/50"
+                      }`}
+                    >
+                      {loadingAudioId === dua.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : playingId === dua.id ? (
+                        <Square className="h-4 w-4 fill-current" />
+                      ) : (
+                        <Play className="h-4 w-4 ml-0.5" />
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => toggleFavorite(dua.id)}

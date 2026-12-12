@@ -85,23 +85,25 @@ export function DesktopShell({ children }: DesktopShellProps) {
         {/* Desktop Left Rail & Explorer (>= 768px) */}
         <DesktopSidebar />
 
-        {/* Primary Reading & App Canvas */}
-        <main
-          className={`flex-1 h-full relative flex flex-col select-text min-w-0 ${
-            isSurahReadingPage
-              ? "overflow-hidden md:overflow-y-auto"
-              : "overflow-y-auto pb-24 md:pb-0"
-          }`}
-        >
-          {children}
-        </main>
+        {/* Center View Column: Primary Reading & App Canvas + Scoped Desktop Audio Bar */}
+        <div className="flex-1 h-full flex flex-col min-w-0 overflow-hidden">
+          <main
+            className={`flex-1 relative flex flex-col select-text min-w-0 min-h-0 ${
+              isSurahReadingPage
+                ? "overflow-hidden md:overflow-y-auto"
+                : "overflow-y-auto pb-24 md:pb-0"
+            }`}
+          >
+            {children}
+          </main>
+          {isReadingPage && <AudioPlayerBar />}
+        </div>
 
         {/* Desktop Right Linguistic & Tafseer Inspector (>= 768px) */}
         {isReadingPage && <DesktopRightInspector />}
       </div>
 
-      {/* 4. Bottom Chrome: Desktop Audio + Status Bar (>= 768px) or Mobile Audio/Nav (< 768px) */}
-      <AudioPlayerBar />
+      {/* 4. Bottom Chrome: Desktop Status Bar (>= 768px) or Mobile Audio/Nav (< 768px) */}
       <DesktopStatusBar />
       <MobileAudioBar />
       {!isSurahReadingPage && <MobileBottomNav />}

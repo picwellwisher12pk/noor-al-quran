@@ -15,6 +15,8 @@ export interface MasnoonDua {
   translationEn: string;
   translationUr: string;
   reference: string;
+  verseKey?: string;
+  audioUrl?: string;
   recommendedCount?: number;
   virtueEn?: string;
   virtueUr?: string;
