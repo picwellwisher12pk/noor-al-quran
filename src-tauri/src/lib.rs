@@ -632,7 +632,7 @@ async fn google_api_request(
   content_type: Option<String>,
   body: Option<String>,
 ) -> Result<GoogleApiResponse, String> {
-  if !url.starts_with("https://www.googleapis.com/") {
+  if !url.starts_with("https://www.googleapis.com/") && !url.starts_with("https://oauth2.googleapis.com/") {
     return Err("Blocked non-Google API URL".to_string());
   }
 
@@ -644,9 +644,10 @@ async fn google_api_request(
     .build()
     .map_err(|e| format!("HTTP client error: {e}"))?;
 
-  let mut req = client
-    .request(http_method, &url)
-    .bearer_auth(access_token);
+  let mut req = client.request(http_method, &url);
+  if !access_token.trim().is_empty() {
+    req = req.bearer_auth(access_token);
+  }
 
   if let Some(ct) = content_type {
     req = req.header(reqwest::header::CONTENT_TYPE, ct);
@@ -660,6 +661,46 @@ async fn google_api_request(
   let text = res.text().await.map_err(|e| format!("Failed to read response: {e}"))?;
 
   Ok(GoogleApiResponse { status, body: text })
+}
+
+const PERSISTENT_STATE_FILENAME: &str = "naq_persistent_state.json";
+
+/// Saves critical auth & app settings outside WebView localStorage so they survive
+/// desktop installer upgrades and mobile APK updates.
+#[tauri::command]
+async fn save_persistent_state(
+  app: tauri::AppHandle,
+  state_json: String,
+) -> Result<(), String> {
+  let data_dir = app
+    .path()
+    .app_data_dir()
+    .map_err(|e| format!("Failed to resolve app data directory: {e}"))?;
+  std::fs::create_dir_all(&data_dir)
+    .map_err(|e| format!("Failed to create app data directory: {e}"))?;
+
+  let target_path = data_dir.join(PERSISTENT_STATE_FILENAME);
+  let tmp_path = data_dir.join(format!("{PERSISTENT_STATE_FILENAME}.tmp"));
+  std::fs::write(&tmp_path, state_json.as_bytes())
+    .map_err(|e| format!("Failed to write temporary persistent state: {e}"))?;
+  std::fs::rename(&tmp_path, &target_path)
+    .map_err(|e| format!("Failed to commit persistent state: {e}"))?;
+  Ok(())
+}
+
+/// Loads persisted auth & app settings from app_data_dir() if present.
+#[tauri::command]
+async fn load_persistent_state(app: tauri::AppHandle) -> Result<String, String> {
+  let data_dir = app
+    .path()
+    .app_data_dir()
+    .map_err(|e| format!("Failed to resolve app data directory: {e}"))?;
+  let target_path = data_dir.join(PERSISTENT_STATE_FILENAME);
+  if !target_path.exists() {
+    return Ok("{}".to_string());
+  }
+  std::fs::read_to_string(&target_path)
+    .map_err(|e| format!("Failed to read persistent state: {e}"))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -691,7 +732,9 @@ pub fn run() {
       download_and_install_package,
       save_shared_image,
       start_oauth_loopback,
-      google_api_request
+      google_api_request,
+      save_persistent_state,
+      load_persistent_state
     ])
     .run(tauri::generate_context!())
     .expect("error while building tauri application");

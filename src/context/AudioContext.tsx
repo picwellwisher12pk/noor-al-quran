@@ -55,6 +55,11 @@ const AudioContext = createContext<AudioContextType | undefined>(undefined);
 
 const PLAYBACK_RATE_STORAGE_KEY = "naq_playback_rate_v1";
 
+interface NaqPlaybackBridge {
+  updatePlaybackState?: (isPlaying: boolean, title: string, subtitle: string) => void;
+  stopPlaybackService?: () => void;
+}
+
 export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -91,6 +96,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const isPlayingTranslationRef = useRef<boolean>(false);
   const handleVerseEndedRef = useRef<() => void>(() => {});
   const handleTranslationEndedRef = useRef<() => void>(() => {});
+  const activeStreamRef = useRef<AudioStreamMode>("arabic");
+  const mediaCommandHandlerRef = useRef<(action: string) => void>(() => {});
 
   const readingPrefsCtx = useContext(ReadingPreferencesContext);
   const languageCtx = useContext(LanguageContext);
@@ -151,6 +158,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
+
+  useEffect(() => {
+    activeStreamRef.current = activeStream;
+  }, [activeStream]);
 
   const handleVerseEnded = () => {
     // If Bismillah just finished playing before a midway verse, immediately start the target verse
@@ -854,6 +865,111 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setCurrentVerseKey(null);
     currentVerseKeyRef.current = null;
   };
+
+  // Keep media command handler fresh so lock-screen/notification controls never see stale closures
+  useEffect(() => {
+    mediaCommandHandlerRef.current = (action: string) => {
+      switch (action) {
+        case "play":
+          if (activeStreamRef.current === "translation") {
+            if (!isPlayingTranslationRef.current) toggleTranslationPlayPause();
+          } else if (!isPlayingRef.current) {
+            togglePlayPause();
+          }
+          break;
+        case "pause":
+          if (isPlayingRef.current) togglePlayPause();
+          if (isPlayingTranslationRef.current) toggleTranslationPlayPause();
+          break;
+        case "next":
+          playNextVerse();
+          break;
+        case "previous":
+          playPreviousVerse();
+          break;
+        case "stop":
+          stopAudio();
+          break;
+      }
+    };
+  });
+
+  // Register Android native media command listener and Web MediaSession action handlers
+  useEffect(() => {
+    const onNativeMediaCommand = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      if (action) {
+        mediaCommandHandlerRef.current(action);
+      }
+    };
+    window.addEventListener("naq:media-command", onNativeMediaCommand);
+
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      const ms = navigator.mediaSession;
+      const safeSetHandler = (
+        action: MediaSessionAction,
+        handler: MediaSessionActionHandler | null
+      ) => {
+        try {
+          ms.setActionHandler(action, handler);
+        } catch {
+          // Ignore unsupported MediaSession actions
+        }
+      };
+      safeSetHandler("play", () => mediaCommandHandlerRef.current("play"));
+      safeSetHandler("pause", () => mediaCommandHandlerRef.current("pause"));
+      safeSetHandler("nexttrack", () => mediaCommandHandlerRef.current("next"));
+      safeSetHandler("previoustrack", () => mediaCommandHandlerRef.current("previous"));
+      safeSetHandler("stop", () => mediaCommandHandlerRef.current("stop"));
+    }
+
+    return () => {
+      window.removeEventListener("naq:media-command", onNativeMediaCommand);
+    };
+  }, []);
+
+  // Sync playback state and metadata with Android Foreground Service & Web MediaSession
+  useEffect(() => {
+    const anyPlaying = isPlaying || isPlayingTranslation;
+    const bridge = (window as unknown as { __NAQ_ANDROID__?: NaqPlaybackBridge }).__NAQ_ANDROID__;
+
+    if (!currentVerseKey) {
+      bridge?.stopPlaybackService?.();
+      if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+        navigator.mediaSession.playbackState = "none";
+      }
+      return;
+    }
+
+    const parts = currentVerseKey.split(":");
+    const chapNum = currentChapterId || Number(parts[0]) || 1;
+    const ayahNum = parts[1] || "1";
+    const title = isPlayingBismillah
+      ? `Bismillah • Surah ${chapNum}`
+      : `Surah ${chapNum} • Ayah ${ayahNum}`;
+    const reciterName = currentReciter?.reciter_name || "Quran Recitation";
+    const subtitle = isPlayingTranslation ? `Translation • ${reciterName}` : reciterName;
+
+    bridge?.updatePlaybackState?.(anyPlaying, title, subtitle);
+
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      navigator.mediaSession.playbackState = anyPlaying ? "playing" : "paused";
+      if (typeof MediaMetadata !== "undefined") {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title,
+          artist: subtitle,
+          album: "Noor Al-Quran",
+        });
+      }
+    }
+  }, [
+    isPlaying,
+    isPlayingTranslation,
+    isPlayingBismillah,
+    currentChapterId,
+    currentVerseKey,
+    currentReciter,
+  ]);
 
   return (
     <AudioContext.Provider

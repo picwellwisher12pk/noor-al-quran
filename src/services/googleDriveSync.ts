@@ -64,9 +64,11 @@ const GSI_SCRIPT_URL = "https://accounts.google.com/gsi/client";
 const DRIVE_API_FILES = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_API_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const USERINFO_ENDPOINT = "https://www.googleapis.com/oauth2/v3/userinfo";
+const OAUTH_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
 export const STORAGE_KEY_TOKEN = "naq_gdrive_access_token";
 export const STORAGE_KEY_TOKEN_EXPIRY = "naq_gdrive_token_expiry";
+export const STORAGE_KEY_REFRESH_TOKEN = "naq_gdrive_refresh_token";
 export const STORAGE_KEY_USER = "naq_gdrive_user_profile";
 export const STORAGE_KEY_LAST_SYNCED = "naq_gdrive_last_synced";
 export const STORAGE_KEY_CLIENT_ID = "naq_gdrive_client_id";
@@ -74,6 +76,58 @@ export const STORAGE_KEY_AUTO_SYNC = "naq_gdrive_auto_sync";
 export const STORAGE_KEY_SETTINGS_UPDATED_AT = "naq_settings_updated_at";
 export const CLOUD_SYNC_APPLIED_EVENT = "naq:cloud-sync-applied";
 export const LOCAL_DATA_CHANGED_EVENT = "naq:local-data-changed";
+
+export const PERSISTENT_STATE_KEYS = [
+  STORAGE_KEY_TOKEN,
+  STORAGE_KEY_TOKEN_EXPIRY,
+  STORAGE_KEY_REFRESH_TOKEN,
+  STORAGE_KEY_USER,
+  STORAGE_KEY_LAST_SYNCED,
+  STORAGE_KEY_CLIENT_ID,
+  STORAGE_KEY_AUTO_SYNC,
+  STORAGE_KEY_SETTINGS_UPDATED_AT,
+  "naq_reading_prefs",
+  "naq_theme_style",
+  "naq_theme_mode",
+  "naq_global_lang_pref",
+  "naq_reading_mode",
+  "naq_playback_rate_v1",
+  "naq_setup_wizard_completed_v1",
+  "naq_bookmarks",
+  "naq_last_read",
+  "naq_reading_activity_v1",
+  "naq_quran_notes_v1",
+  "naq_khatmah_plan",
+  "naq_performed_sajdahs",
+  "naq-learning-storage",
+] as const;
+
+export async function loadNativePersistentState(): Promise<Record<string, string> | null> {
+  if (typeof window === "undefined") return null;
+  const win = window as any;
+  if (!win.__TAURI_INTERNALS__ && !win.__NAQ_ANDROID__) return null;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const raw = await invoke<string>("load_persistent_state");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveNativePersistentState(state: Record<string, string>): Promise<void> {
+  if (typeof window === "undefined") return;
+  const win = window as any;
+  if (!win.__TAURI_INTERNALS__ && !win.__NAQ_ANDROID__) return;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("save_persistent_state", { stateJson: JSON.stringify(state) });
+  } catch {
+    // Non-fatal fallback: localStorage still holds the state
+  }
+}
 
 export function markLocalSettingsUpdated(): void {
   if (typeof window === "undefined") return;
@@ -213,9 +267,10 @@ async function googleFetch(
     }
   }
 
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${accessToken}`,
-  };
+  const headers: Record<string, string> = {};
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
   if (options?.contentType) {
     headers["Content-Type"] = options.contentType;
   }
@@ -237,6 +292,98 @@ function parseGoogleJson<T = any>(text: string): T | null {
   } catch {
     return null;
   }
+}
+
+export interface OAuthTokenResponse {
+  access_token: string;
+  expires_in?: number;
+  refresh_token?: string;
+  token_type?: string;
+  scope?: string;
+  error?: string;
+  error_description?: string;
+}
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function createPkcePair(): Promise<{ codeVerifier: string; codeChallenge: string }> {
+  const randomBytes = new Uint8Array(48);
+  crypto.getRandomValues(randomBytes);
+  const codeVerifier = base64UrlEncode(randomBytes);
+  const encoded = new TextEncoder().encode(codeVerifier);
+  const digest = await crypto.subtle.digest("SHA-256", encoded);
+  const codeChallenge = base64UrlEncode(new Uint8Array(digest));
+  return { codeVerifier, codeChallenge };
+}
+
+export async function exchangeAuthCodeForTokens(params: {
+  code: string;
+  codeVerifier: string;
+  clientId: string;
+  redirectUri: string;
+}): Promise<OAuthTokenResponse> {
+  const form = new URLSearchParams({
+    code: params.code,
+    code_verifier: params.codeVerifier,
+    client_id: params.clientId,
+    redirect_uri: params.redirectUri,
+    grant_type: "authorization_code",
+  });
+  const clientSecret = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_SECRET;
+  if (clientSecret) {
+    form.set("client_secret", clientSecret);
+  }
+  const res = await googleFetch(OAUTH_TOKEN_ENDPOINT, "", {
+    method: "POST",
+    contentType: "application/x-www-form-urlencoded",
+    body: form.toString(),
+  });
+  const data = parseGoogleJson<OAuthTokenResponse>(res.text);
+  if (!res.ok || !data?.access_token) {
+    const errCode = data?.error || `http_${res.status}`;
+    const errDesc = data?.error_description || res.text || "Token exchange failed";
+    const err = new Error(`${errCode}: ${errDesc}`);
+    (err as any).oauthError = errCode;
+    (err as any).oauthDescription = errDesc;
+    throw err;
+  }
+  return data;
+}
+
+export async function refreshGoogleAccessToken(params: {
+  refreshToken: string;
+  clientId: string;
+}): Promise<OAuthTokenResponse> {
+  const form = new URLSearchParams({
+    refresh_token: params.refreshToken,
+    client_id: params.clientId,
+    grant_type: "refresh_token",
+  });
+  const clientSecret = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_SECRET;
+  if (clientSecret) {
+    form.set("client_secret", clientSecret);
+  }
+  const res = await googleFetch(OAUTH_TOKEN_ENDPOINT, "", {
+    method: "POST",
+    contentType: "application/x-www-form-urlencoded",
+    body: form.toString(),
+  });
+  const data = parseGoogleJson<OAuthTokenResponse>(res.text);
+  if (!res.ok || !data?.access_token) {
+    const errCode = data?.error || `http_${res.status}`;
+    const errDesc = data?.error_description || res.text || "Token refresh failed";
+    const err = new Error(`${errCode}: ${errDesc}`);
+    (err as any).oauthError = errCode;
+    (err as any).oauthDescription = errDesc;
+    throw err;
+  }
+  return data;
 }
 
 export async function fetchGoogleProfile(accessToken: string): Promise<GoogleDriveUser> {
