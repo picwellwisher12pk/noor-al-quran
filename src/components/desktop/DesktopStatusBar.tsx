@@ -19,6 +19,7 @@ import {
   Repeat,
   Compass,
   MoonStar,
+  Clock,
 } from "lucide-react";
 
 function getFormattedHijriDate(isUrdu: boolean): string {
@@ -54,6 +55,7 @@ export function DesktopStatusBar() {
   const isCalendarRoute = pathname.startsWith("/calendar");
   const isDuasRoute = pathname.startsWith("/duas");
   const isTasbeehRoute = pathname.startsWith("/tasbeeh");
+  const isPrayerRoute = pathname.startsWith("/prayer-times");
 
   const getLearnSectionLabel = () => {
     if (pathname.startsWith("/learn/sirat")) return isUrdu ? "صراطِ نور روڈ میپ" : "Sirat Path Roadmap";
@@ -127,6 +129,13 @@ export function DesktopStatusBar() {
               {isUrdu
                 ? `مسنون دعائیں • ${MASNOON_DUAS.length} مستند دعائیں`
                 : `Masnoon Duain • ${MASNOON_DUAS.length} Authentic Supplications`}
+            </span>
+          </div>
+        ) : isPrayerRoute ? (
+          <div className="flex items-center gap-1.5 text-[var(--foreground)]">
+            <Clock className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+            <span className="font-semibold">
+              {isUrdu ? "اوقاتِ نماز • حنفی و شافعی" : "Prayer Timings • Hanafi & Shafi'i"}
             </span>
           </div>
         ) : isTasbeehRoute ? (

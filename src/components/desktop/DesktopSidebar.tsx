@@ -30,6 +30,7 @@ import {
   LifeBuoy,
   BookHeart,
   Repeat,
+  Clock,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -331,6 +332,19 @@ export function DesktopSidebar() {
 
         {/* Bottom Anchor: Secondary Tools & App Navigation */}
         <div className="mt-auto pt-2 flex flex-col items-center space-y-2 border-t border-[var(--border-subtle)] w-full">
+          {/* Secondary: Prayer Timings */}
+          <Link
+            href="/prayer-times"
+            className={`p-2 rounded-xl transition-all cursor-pointer ${
+              pathname.startsWith("/prayer-times")
+                ? "bg-[var(--primary)] text-white shadow-sm shadow-[var(--primary)]/30"
+                : "text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:bg-[var(--surface-card)]"
+            }`}
+            title={isUrdu ? "اوقاتِ نماز" : "Prayer Timings (Hanafi & Shafi'i)"}
+          >
+            <Clock className="h-4 w-4" />
+          </Link>
+
           {/* Secondary: Masnoon Duain */}
           <Link
             href="/duas"

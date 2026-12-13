@@ -43,6 +43,7 @@ import {
   CheckCircle2,
   RefreshCw,
   LogOut,
+  Clock,
   BookHeart,
   Repeat,
   Download,
@@ -404,6 +405,15 @@ export function SettingsModal({
       descUrdu: "روزانہ تلاوت کا ریکارڈ، تسلسل اور اسباق",
       icon: CalendarDays,
       color: "text-rose-500 bg-rose-500/10 border-rose-500/20",
+    },
+    {
+      href: "/prayer-times",
+      labelEn: "Prayer Timings",
+      labelUrdu: "اوقاتِ نماز",
+      descEn: "Hanafi & Shafi'i, Sunrise, Sunset, Zawal & 365-day timetable",
+      descUrdu: "حنفی و شافعی اوقات، طلوع و غروب، زوال اور سالانہ کیلنڈر",
+      icon: Clock,
+      color: "text-amber-500 bg-amber-500/10 border-amber-500/20",
     },
     {
       href: "/duas",
