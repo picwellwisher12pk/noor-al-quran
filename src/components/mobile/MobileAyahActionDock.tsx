@@ -15,13 +15,13 @@ import {
   Pause,
   BookOpen,
   Bookmark as BookmarkIcon,
-  Flag,
   StickyNote,
   Share2,
   Check,
   X,
   Loader2,
 } from "lucide-react";
+import { RibbonMarkerIcon } from "@/components/icons/RibbonMarkerIcon";
 
 interface MobileAyahActionDockProps {
   verses: Verse[];
@@ -253,9 +253,7 @@ export function MobileAyahActionDock({
             {pinnedSaved ? (
               <Check className="h-4 w-4 text-emerald-500" />
             ) : (
-              <Flag
-                className={`h-4 w-4 ${isLastRead ? "fill-emerald-600 dark:fill-emerald-400" : ""}`}
-              />
+              <RibbonMarkerIcon className="h-4 w-4" active={isLastRead} />
             )}
           </button>
 

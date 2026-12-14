@@ -27,10 +27,10 @@ import {
   Share2,
   CheckCircle2,
   StickyNote,
-  Flag,
   Loader2,
   MoreHorizontal,
 } from "lucide-react";
+import { RibbonMarkerIcon } from "@/components/icons/RibbonMarkerIcon";
 
 interface VerseItemProps {
   verse: Verse;
@@ -305,10 +305,45 @@ export function VerseItem({
           : isSelected
           ? "bg-[var(--primary)]/10 border-[var(--primary)] ring-2 ring-[var(--primary)]/40 shadow-md"
           : isLastRead
-          ? "bg-[var(--surface-raised)] border-[var(--primary)]/45 ring-1 ring-[var(--primary)]/15"
+          ? "bg-[var(--surface-raised)] border-[var(--primary)]/50 ring-1 ring-[var(--primary)]/20 shadow-md"
           : "bg-[var(--surface-raised)] border-[var(--card-border)] hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5"
       }`}
     >
+      {/* Book Ribbon Wrap Graphic for Last Recited Verse */}
+      {isLastRead && (
+        <>
+          {/* Top-edge wrapped ribbon band */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[var(--primary)] via-[var(--primary)]/80 to-transparent z-10"
+          />
+          {/* Hanging silk ribbon bookmark in dedicated left gutter */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2 sm:left-3 top-0 z-10 flex flex-col items-center drop-shadow-sm"
+          >
+            {/* 3D top fold crease */}
+            <div className="w-4 sm:w-5 h-1.5 bg-[var(--primary)] brightness-75 rounded-t-[2px]" />
+            {/* Main silk ribbon body with subtle center weave */}
+            <div
+              className="relative w-3.5 sm:w-4 h-10 sm:h-12 bg-gradient-to-b from-[var(--primary)] via-[var(--primary)] to-[var(--primary)]/90 flex justify-center"
+            >
+              <div className="w-[1px] h-full bg-white/25 dark:bg-white/20" />
+            </div>
+            {/* Swallowtail V-notch tip */}
+            <svg
+              viewBox="0 0 16 8"
+              className="w-3.5 sm:w-4 h-2 text-[var(--primary)] opacity-90 -mt-[0.5px]"
+              fill="currentColor"
+            >
+              <polygon points="0,0 16,0 16,8 8,3 0,8" />
+            </svg>
+          </div>
+        </>
+      )}
+
+      {/* Content wrapper with dedicated left clearance when ribbon is active */}
+      <div className={isLastRead ? "pl-5 sm:pl-6 transition-all" : ""}>
       {/* Header Bar */}
       <div
         className={`flex items-center justify-between gap-1.5 flex-wrap border-b border-[var(--border-subtle)] ${
@@ -350,7 +385,7 @@ export function VerseItem({
           )}
           {isLastRead && (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30">
-              <Flag className="h-2.5 w-2.5 fill-current" />
+              <RibbonMarkerIcon className="h-3 w-3" active />
               <span>{isUrdu ? "آخری تلاوت" : "Last Read"}</span>
             </span>
           )}
@@ -433,7 +468,7 @@ export function VerseItem({
             {pinnedSaved ? (
               <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[var(--primary)]" />
             ) : (
-              <Flag className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${isLastRead ? "fill-[var(--primary)]" : ""}`} />
+              <RibbonMarkerIcon className="h-4 w-4 sm:h-3.5 sm:w-3.5" active={isLastRead} />
             )}
           </button>
 
@@ -747,6 +782,7 @@ export function VerseItem({
           />
         </div>
       )}
+      </div>
       </div>
 
       {/* Note Editor Modal */}

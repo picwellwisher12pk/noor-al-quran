@@ -992,6 +992,7 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
           chapterId={chapter.id}
           totalVerses={chapter.verses_count}
           currentVerse={effectiveActiveAyah}
+          lastReadVerse={lastRead?.chapterId === chapter.id ? lastRead.verseNumber : null}
           onSelectVerse={(ayahNum) => jumpToAyah(ayahNum)}
           isUrdu={isUrdu}
         />

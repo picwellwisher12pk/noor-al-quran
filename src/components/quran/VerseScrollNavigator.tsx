@@ -2,10 +2,12 @@
 
 import React, { useMemo, useState, useRef } from "react";
 import { SAJDAH_VERSES } from "@/utils/quranMeta";
+import { RibbonMarkerIcon } from "@/components/icons/RibbonMarkerIcon";
 
 interface VerseScrollNavigatorProps {
   totalVerses: number;
   currentVerse: number;
+  lastReadVerse?: number | null;
   onSelectVerse: (verseNumber: number) => void;
   chapterId?: number;
   isUrdu?: boolean;
@@ -14,6 +16,7 @@ interface VerseScrollNavigatorProps {
 export function VerseScrollNavigator({
   totalVerses,
   currentVerse,
+  lastReadVerse = null,
   onSelectVerse,
   chapterId,
   isUrdu = false,
@@ -103,6 +106,14 @@ export function VerseScrollNavigator({
     return Math.max(0, Math.min(100, ((currentVerse - 1) / (totalVerses - 1)) * 100));
   }, [currentVerse, totalVerses]);
 
+  // Last read (ribbon bookmark) position (0% to 100%)
+  const lastReadPercent = useMemo(() => {
+    if (!lastReadVerse || lastReadVerse < 1 || lastReadVerse > totalVerses || totalVerses <= 1) {
+      return null;
+    }
+    return Math.max(0, Math.min(100, ((lastReadVerse - 1) / (totalVerses - 1)) * 100));
+  }, [lastReadVerse, totalVerses]);
+
   const sajdahVersesInSurah = useMemo(() => {
     if (!chapterId) return [];
     return Object.values(SAJDAH_VERSES).filter((s) => s.chapterId === chapterId);
@@ -126,6 +137,31 @@ export function VerseScrollNavigator({
       <div ref={trackRef} className="relative w-full h-full">
         {/* Background Track Rail: Simple thin single line from top (0%) to bottom (100%) */}
         <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-px bg-[var(--border-subtle)] group-hover:bg-emerald-500/40 transition-colors pointer-events-none" />
+
+        {/* Last Read Ribbon Marker tucked on the left edge of the rail */}
+        {lastReadVerse && lastReadPercent !== null && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectVerse(lastReadVerse);
+            }}
+            className="absolute -left-2 -translate-y-1/2 pointer-events-auto cursor-pointer z-20 flex items-center gap-0.5 px-1 py-0.5 rounded-md bg-[var(--surface-raised)] text-[var(--primary)] border border-[var(--primary)]/50 shadow-sm hover:scale-110 transition-transform select-none"
+            style={{ top: `${lastReadPercent}%` }}
+            title={
+              isUrdu
+                ? `آخری تلاوت: آیت ${lastReadVerse} (یہاں جانے کے لیے کلک کریں)`
+                : `Last Read: Ayah ${lastReadVerse} (click to jump)`
+            }
+            aria-label={
+              isUrdu
+                ? `آخری تلاوت: آیت ${lastReadVerse}`
+                : `Jump to last read Ayah ${lastReadVerse}`
+            }
+          >
+            <RibbonMarkerIcon className="h-3 w-3" active />
+          </button>
+        )}
 
         {/* Active Position Indicator Dot on the Rail */}
         <div
@@ -190,9 +226,12 @@ export function VerseScrollNavigator({
         {/* Floating Hover / Scrub Ayah Bubble Indicator */}
         {(hoveredAyah !== null || scrubPreviewAyah !== null) && (
           <div
-            className="absolute right-10 -translate-y-1/2 pointer-events-none z-30 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 dark:bg-emerald-600 text-white shadow-xl text-xs font-semibold whitespace-nowrap animate-in fade-in zoom-in-95 duration-100"
+            className="absolute right-10 -translate-y-1/2 pointer-events-none z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-700 dark:bg-emerald-600 text-white shadow-xl text-xs font-semibold whitespace-nowrap animate-in fade-in zoom-in-95 duration-100"
             style={{ top: `${hoverY}px` }}
           >
+            {(hoveredAyah || scrubPreviewAyah) === lastReadVerse && (
+              <RibbonMarkerIcon className="h-3 w-3 text-amber-200" active />
+            )}
             <span>
               {isUrdu
                 ? `آیت ${hoveredAyah || scrubPreviewAyah}`
