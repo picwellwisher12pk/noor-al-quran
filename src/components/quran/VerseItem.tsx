@@ -31,6 +31,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { RibbonMarkerIcon } from "@/components/icons/RibbonMarkerIcon";
+import { LastReadRibbon } from "./LastReadRibbon";
 
 interface VerseItemProps {
   verse: Verse;
@@ -293,7 +294,7 @@ export function VerseItem({
       id={`ayah-${verse.verse_number}`}
       data-ayah-number={verse.verse_number}
       onClick={handleVerseClick}
-      className={`relative overflow-hidden transition-all duration-200 border cursor-pointer ${
+      className={`naq-verse-card relative overflow-hidden transition-all duration-200 border cursor-pointer ${
         isCompact
           ? "rounded-xl"
           : "rounded-2xl shadow-sm"
@@ -317,28 +318,11 @@ export function VerseItem({
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[var(--primary)] via-[var(--primary)]/80 to-transparent z-10"
           />
-          {/* Hanging silk ribbon bookmark in dedicated left gutter */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-2 sm:left-3 top-0 z-10 flex flex-col items-center drop-shadow-sm"
-          >
-            {/* 3D top fold crease */}
-            <div className="w-4 sm:w-5 h-1.5 bg-[var(--primary)] brightness-75 rounded-t-[2px]" />
-            {/* Main silk ribbon body with subtle center weave */}
-            <div
-              className="relative w-3.5 sm:w-4 h-10 sm:h-12 bg-gradient-to-b from-[var(--primary)] via-[var(--primary)] to-[var(--primary)]/90 flex justify-center"
-            >
-              <div className="w-[1px] h-full bg-white/25 dark:bg-white/20" />
-            </div>
-            {/* Swallowtail V-notch tip */}
-            <svg
-              viewBox="0 0 16 8"
-              className="w-3.5 sm:w-4 h-2 text-[var(--primary)] opacity-90 -mt-[0.5px]"
-              fill="currentColor"
-            >
-              <polygon points="0,0 16,0 16,8 8,3 0,8" />
-            </svg>
-          </div>
+          {/* Hanging bookmark (user-selectable style) in dedicated left gutter */}
+          <LastReadRibbon
+            variant={prefs.lastReadRibbonStyle ?? "tassel"}
+            className="absolute left-2 sm:left-3 top-0 z-10"
+          />
         </>
       )}
 

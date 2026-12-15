@@ -55,6 +55,7 @@ const DEFAULT_PREFERENCES: ReadingPreferences = {
   playTranslationAudio: false,
   urduTranslationAudioVoice: "urdu_shamshad_ali_khan_46kbps",
   englishTranslationAudioVoice: "Sahih_Intnl_Ibrahim_Walk_192kbps",
+  lastReadRibbonStyle: "tassel",
 };
 
 export const ReadingPreferencesContext = createContext<ReadingPreferencesContextType | undefined>(undefined);

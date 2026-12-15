@@ -450,3 +450,21 @@ a,
 html[data-ui-helpers="hidden"] .ui-helper-text {
   display: none !important;
 }
+
+/* ===== Last-read ribbon bookmark motion ===== */
+@keyframes naq-ribbon-drop { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes naq-ribbon-sway { 0%,100% { transform: rotate(0deg); } 30% { transform: rotate(2.5deg); } 70% { transform: rotate(-2deg); } }
+@keyframes naq-ribbon-swing { 0%,100% { transform: rotate(0deg); } 25% { transform: rotate(7deg); } 55% { transform: rotate(-5deg); } 80% { transform: rotate(2deg); } }
+@keyframes naq-ribbon-sheen { 0% { transform: translateY(-120%); } 100% { transform: translateY(330%); } }
+
+.naq-ribbon { animation: naq-ribbon-drop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.naq-verse-card:hover .naq-ribbon--tassel { animation: naq-ribbon-swing 1.8s ease-in-out; }
+.naq-verse-card:hover .naq-ribbon--satin,
+.naq-verse-card:hover .naq-ribbon--gilded { animation: naq-ribbon-sway 1.6s ease-in-out; }
+.naq-verse-card:hover .naq-ribbon--satin .naq-ribbon-sheen { animation: naq-ribbon-sheen 1.4s ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .naq-ribbon, .naq-ribbon .naq-ribbon-sheen,
+  .naq-verse-card:hover .naq-ribbon,
+  .naq-verse-card:hover .naq-ribbon .naq-ribbon-sheen { animation: none !important; }
+}

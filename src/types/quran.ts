@@ -178,6 +178,8 @@ export type QuranScriptType = "uthmani" | "indopak";
 
 export type QuranStudyMode = "read" | "learn";
 
+export type LastReadRibbonStyle = "tassel" | "satin" | "gilded";
+
 export interface ReadingPreferences {
   quranStudyMode?: QuranStudyMode;
   quranScript?: QuranScriptType;
@@ -202,4 +204,5 @@ export interface ReadingPreferences {
   playTranslationAudio?: boolean;
   urduTranslationAudioVoice?: string;
   englishTranslationAudioVoice?: string;
+  lastReadRibbonStyle?: LastReadRibbonStyle;
 }

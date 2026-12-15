@@ -21,6 +21,7 @@ import NoteEditorModal from "@/components/modals/NoteEditorModal";
 import { UpdateChecker } from "@/components/common/UpdateChecker";
 import { AboutContent } from "@/components/about/AboutContent";
 import { isAnalyticsEnabled, setAnalyticsEnabled } from "@/lib/analytics";
+import { RibbonStylePicker } from "@/components/settings/RibbonStylePicker";
 import {
   Settings,
   Sparkles,
@@ -976,6 +977,9 @@ export function SettingsModal({
                   />
                 </button>
               </div>
+
+              {/* Last-read bookmark (ribbon) style */}
+              <RibbonStylePicker />
             </div>
           )}
 
