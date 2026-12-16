@@ -177,13 +177,15 @@ jobs:
               echo "[CI] Injected FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, WAKE_LOCK, and POST_NOTIFICATIONS permissions."
             fi
             if ! grep -q "QuranPlaybackService" "$MANIFEST"; then
-              sed -i '/<application/a \        <service android:name=".QuranPlaybackService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" \/>' "$MANIFEST"
+              sed -i '/<\/application>/i \        <service android:name=".QuranPlaybackService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" \/>' "$MANIFEST"
               echo "[CI] Registered QuranPlaybackService in $MANIFEST."
             fi
             if ! grep -q 'android:scheme="nooralquran"' "$MANIFEST"; then
               sed -i '/<\/activity>/i \            <intent-filter>\n                <action android:name="android.intent.action.VIEW" \/>\n                <category android:name="android.intent.category.DEFAULT" \/>\n                <category android:name="android.intent.category.BROWSABLE" \/>\n                <data android:scheme="nooralquran" android:host="oauth" \/>\n            </intent-filter>' "$MANIFEST"
               echo "[CI] Injected nooralquran://oauth deep-link intent-filter."
             fi
+            python3 -c "import xml.etree.ElementTree as ET; ET.parse('$MANIFEST')"
+            echo "[CI] Verified $MANIFEST is valid XML."
           fi
 
           # Bridge exact Android status-bar/notch insets AND native MediaStore Save/Copy/Share bridge into WebView
