@@ -185,12 +185,39 @@ export interface UpdateDownloadProgress {
   downloaded: number;
   total?: number;
   percent?: number;
+  stage?: "connecting" | "downloading" | "installing";
 }
 
 export interface InAppUpdateResult {
   method: "tauri-updater" | "native-package" | "browser";
   needsRestart: boolean;
   filePath?: string;
+}
+
+export function canInstallAndroidPackages(): boolean {
+  if (typeof window === "undefined") return true;
+  const bridge = (window as any).__NAQ_ANDROID__;
+  if (typeof bridge?.canInstallPackages === "function") {
+    try {
+      return Boolean(bridge.canInstallPackages());
+    } catch {
+      return true;
+    }
+  }
+  return true;
+}
+
+export function openAndroidUnknownAppsSettings(): boolean {
+  if (typeof window === "undefined") return false;
+  const bridge = (window as any).__NAQ_ANDROID__;
+  if (typeof bridge?.openInstallUnknownAppsSettings === "function") {
+    try {
+      return Boolean(bridge.openInstallUnknownAppsSettings());
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 /**
@@ -261,15 +288,18 @@ export async function installUpdateInApp(
 
   if (platform === "android" && typeof window !== "undefined") {
     const androidBridge = (window as any).__NAQ_ANDROID__;
-    if (androidBridge?.downloadAndInstallApk) {
-      const filePath = await downloadApkViaAndroidBridge(
-        androidBridge,
-        updateInfo.targetDownloadUrl,
-        fileName,
-        onProgress
+    if (!androidBridge?.downloadAndInstallApk) {
+      throw new Error(
+        "Android native update bridge is unavailable in this build. Please download the APK using your browser."
       );
-      return { method: "native-package", needsRestart: false, filePath };
     }
+    const filePath = await downloadApkViaAndroidBridge(
+      androidBridge,
+      updateInfo.targetDownloadUrl,
+      fileName,
+      onProgress
+    );
+    return { method: "native-package", needsRestart: false, filePath };
   }
 
   const { invoke } = await import("@tauri-apps/api/core");
@@ -320,7 +350,13 @@ function downloadApkViaAndroidBridge(
     };
 
     const onProgressEvent = (
-      ev: CustomEvent<{ id: string; downloaded: number; total?: number; percent?: number }>
+      ev: CustomEvent<{
+        id: string;
+        downloaded: number;
+        total?: number;
+        percent?: number;
+        stage?: "connecting" | "downloading" | "installing";
+      }>
     ) => {
       const d = ev.detail;
       if (!d || d.id !== requestId || settled) return;
@@ -329,6 +365,7 @@ function downloadApkViaAndroidBridge(
         downloaded: d.downloaded ?? 0,
         total: d.total,
         percent: d.percent,
+        stage: d.stage,
       });
     };
 

@@ -11,6 +11,7 @@ import {
   installUpdateInApp,
   relaunchAfterUpdate,
   openAppUpdateLink,
+  openAndroidUnknownAppsSettings,
 } from "@/services/updateService";
 import { isTauri } from "@/utils/platform";
 import {
@@ -214,7 +215,17 @@ export function UpdatePromptModal({
               <div className="flex items-center gap-2">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" />
                 <span>
-                  {isUrdu ? "ایپ کے اندر اپ ڈیٹ ڈاؤن لوڈ ہو رہی ہے..." : "Downloading update inside app..."}
+                  {progress?.stage === "connecting"
+                    ? isUrdu
+                      ? "اپ ڈیٹ سرور سے رابطہ ہو رہا ہے..."
+                      : "Connecting to update server..."
+                    : progress?.stage === "installing"
+                    ? isUrdu
+                      ? "انسٹالر کھولا جا رہا ہے..."
+                      : "Launching package installer..."
+                    : isUrdu
+                    ? "ایپ کے اندر اپ ڈیٹ ڈاؤن لوڈ ہو رہی ہے..."
+                    : "Downloading update inside app..."}
                 </span>
               </div>
               {progress?.percent !== undefined && (
@@ -238,12 +249,33 @@ export function UpdatePromptModal({
         )}
 
         {downloadState === "error" && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 space-y-1.5 animate-in fade-in">
+          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 space-y-2 animate-in fade-in">
             <div className="flex items-center gap-2 font-bold text-xs">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{isUrdu ? "اپ ڈیٹ ڈاؤن لوڈ کرنے میں مسئلہ" : "Update download failed"}</span>
             </div>
-            <p className="text-[11px] opacity-90 pl-6 break-words">{errorMessage}</p>
+            <p className="text-[11px] opacity-90 pl-6 break-words">
+              {errorMessage.replace(/^PERMISSION_REQUIRED:INSTALL_UNKNOWN_APPS:\s*/i, "")}
+            </p>
+            <div className="pl-6 flex flex-wrap items-center gap-2 pt-0.5">
+              {isAndroidPlatform && errorMessage.includes("INSTALL_UNKNOWN_APPS") && (
+                <button
+                  type="button"
+                  onClick={() => openAndroidUnknownAppsSettings()}
+                  className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  {isUrdu ? "انسٹال کی اجازت کھولیں" : "Allow Install Unknown Apps"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => openAppUpdateLink(updateInfo.targetDownloadUrl)}
+                className="px-2.5 py-1 rounded-lg bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] border border-red-500/30 text-[var(--foreground)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <span>{isUrdu ? "براؤزر سے ڈاؤن لوڈ کریں" : "Download via Browser"}</span>
+                <ExternalLink className="h-3 w-3" />
+              </button>
+            </div>
           </div>
         )}
 

@@ -188,6 +188,22 @@ jobs:
             echo "[CI] Verified $MANIFEST is valid XML."
           fi
 
+          PROGUARD_FILE="src-tauri/gen/android/app/proguard-rules.pro"
+          if [ -f "$PROGUARD_FILE" ] && ! grep -q "NoorAndroidBridge" "$PROGUARD_FILE"; then
+            cat >> "$PROGUARD_FILE" <<'PROGUARD_EOF'
+
+# Keep custom WebView JavaScript bridge & @JavascriptInterface methods in release R8/ProGuard builds
+-keepattributes JavascriptInterface
+-keepattributes *Annotation*
+-keepclassmembers class com.nooralquran.app.NoorAndroidBridge {
+    @android.webkit.JavascriptInterface <methods>;
+    public *;
+}
+-keep class com.nooralquran.app.NoorAndroidBridge { *; }
+PROGUARD_EOF
+            echo "[CI] Added NoorAndroidBridge ProGuard keep rules to $PROGUARD_FILE."
+          fi
+
           # Bridge exact Android status-bar/notch insets AND native MediaStore Save/Copy/Share bridge into WebView
           MAIN_ACT=$(find src-tauri/gen/android/app/src/main/java -name "MainActivity.kt" | head -n 1 || true)
           if [ -n "$MAIN_ACT" ] && [ -f "$MAIN_ACT" ] && ! grep -q "__NAQ_ANDROID__" "$MAIN_ACT"; then
@@ -210,16 +226,19 @@ jobs:
           import android.os.Vibrator
           import android.os.VibratorManager
           import android.provider.MediaStore
+          import android.provider.Settings
           import android.util.Base64
           import android.view.HapticFeedbackConstants
           import android.view.ViewGroup
           import android.webkit.JavascriptInterface
           import android.webkit.WebView
           import androidx.activity.enableEdgeToEdge
+          import androidx.core.content.FileProvider
           import androidx.core.view.ViewCompat
           import androidx.core.view.WindowInsetsCompat
           import org.json.JSONObject
           import java.io.File
+          import java.io.FileOutputStream
 
           class NoorAndroidBridge(private val activity: TauriActivity) {
             private fun writePngToMediaStore(base64Png: String, fileName: String): Uri? {
@@ -385,6 +404,209 @@ jobs:
             @JavascriptInterface
             fun consumePendingOAuthCallback(): String {
               return (activity as? MainActivity)?.consumePendingOAuthCallback() ?: ""
+            }
+
+            @JavascriptInterface
+            fun canInstallPackages(): Boolean {
+              return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                  activity.packageManager.canRequestPackageInstalls()
+                } catch (_: Exception) {
+                  false
+                }
+              } else {
+                true
+              }
+            }
+
+            @JavascriptInterface
+            fun openInstallUnknownAppsSettings(): Boolean {
+              return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                  val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${activity.packageName}")
+                  ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                  }
+                  activity.startActivity(intent)
+                  true
+                } else {
+                  false
+                }
+              } catch (_: Exception) {
+                false
+              }
+            }
+
+            @JavascriptInterface
+            fun downloadAndInstallApk(requestId: String, urlStr: String, fileName: String) {
+              Thread {
+                val mainActivity = activity as? MainActivity
+                fun emitProgress(downloaded: Long, total: Long, percent: Int?, stage: String = "downloading") {
+                  val payload = JSONObject().apply {
+                    put("id", requestId)
+                    put("downloaded", downloaded)
+                    put("stage", stage)
+                    if (total > 0L) put("total", total)
+                    if (percent != null) put("percent", percent)
+                  }
+                  mainActivity?.dispatchWebEvent("naq:update-download-progress", payload.toString())
+                }
+
+                fun emitError(message: String) {
+                  val payload = JSONObject().apply {
+                    put("id", requestId)
+                    put("error", message)
+                  }
+                  mainActivity?.dispatchWebEvent("naq:update-download-error", payload.toString())
+                }
+
+                fun emitComplete(filePath: String) {
+                  val payload = JSONObject().apply {
+                    put("id", requestId)
+                    put("filePath", filePath)
+                  }
+                  mainActivity?.dispatchWebEvent("naq:update-download-complete", payload.toString())
+                }
+
+                var tmpFile: File? = null
+                try {
+                  if (!urlStr.startsWith("https://")) {
+                    emitError("Only HTTPS update URLs are allowed.")
+                    return@Thread
+                  }
+
+                  emitProgress(0L, -1L, null, "connecting")
+
+                  val safeName = fileName.substringAfterLast('/')
+                    .ifBlank { "noor-al-quran-update.apk" }
+                    .let { if (it.lowercase().endsWith(".apk")) it else "$it.apk" }
+
+                  val updatesDir = File(activity.cacheDir, "updates").apply { mkdirs() }
+                  val destFile = File(updatesDir, safeName)
+                  tmpFile = File(updatesDir, "$safeName.part")
+                  if (tmpFile.exists()) tmpFile.delete()
+
+                  var currentUrl = urlStr
+                  var conn: java.net.HttpURLConnection? = null
+                  var redirects = 0
+
+                  while (redirects < 8) {
+                    val url = java.net.URL(currentUrl)
+                    val candidate = (url.openConnection() as java.net.HttpURLConnection).apply {
+                      requestMethod = "GET"
+                      instanceFollowRedirects = false
+                      connectTimeout = 20000
+                      readTimeout = 30000
+                      setRequestProperty("User-Agent", "Noor-Al-Quran-Updater/1.0")
+                      setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*")
+                    }
+                    val code = candidate.responseCode
+                    if (code in listOf(301, 302, 303, 307, 308)) {
+                      val location = candidate.getHeaderField("Location")
+                      candidate.disconnect()
+                      if (location.isNullOrBlank()) {
+                        emitError("Update server returned redirect without Location header (HTTP $code).")
+                        return@Thread
+                      }
+                      currentUrl = java.net.URL(url, location).toString()
+                      redirects++
+                      continue
+                    }
+                    conn = candidate
+                    break
+                  }
+
+                  val activeConn = conn ?: run {
+                    emitError("Too many redirects while downloading update.")
+                    return@Thread
+                  }
+
+                  try {
+                    val code = activeConn.responseCode
+                    if (code !in 200..299) {
+                      emitError("Update server returned HTTP $code.")
+                      return@Thread
+                    }
+
+                    val contentType = (activeConn.contentType ?: "").lowercase()
+                    if (contentType.contains("text/html")) {
+                      emitError("Installer is not ready yet (update URL returned a web page instead of an APK).")
+                      return@Thread
+                    }
+
+                    val total = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                      activeConn.contentLengthLong
+                    } else {
+                      activeConn.contentLength.toLong()
+                    }
+
+                    emitProgress(0L, total, if (total > 0L) 0 else null, "downloading")
+
+                    var downloaded = 0L
+                    var lastEmitAt = 0L
+                    var lastPercent: Int? = if (total > 0L) 0 else null
+                    val buffer = ByteArray(64 * 1024)
+
+                    activeConn.inputStream.use { input ->
+                      FileOutputStream(tmpFile).use { output ->
+                        while (true) {
+                          val read = input.read(buffer)
+                          if (read == -1) break
+                          output.write(buffer, 0, read)
+                          downloaded += read
+
+                          val now = System.currentTimeMillis()
+                          val percent = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else null
+                          if (now - lastEmitAt >= 150L || (percent != null && percent != lastPercent && percent == 100)) {
+                            lastEmitAt = now
+                            lastPercent = percent
+                            emitProgress(downloaded, total, percent, "downloading")
+                          }
+                        }
+                        output.flush()
+                      }
+                    }
+
+                    if (downloaded <= 0L) {
+                      tmpFile.delete()
+                      emitError("Downloaded APK is empty (0 bytes).")
+                      return@Thread
+                    }
+
+                    if (destFile.exists()) destFile.delete()
+                    if (!tmpFile.renameTo(destFile)) {
+                      tmpFile.copyTo(destFile, overwrite = true)
+                      tmpFile.delete()
+                    }
+
+                    emitProgress(downloaded, if (total > 0L) total else downloaded, 100, "installing")
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
+                      emitError("PERMISSION_REQUIRED:INSTALL_UNKNOWN_APPS: Please allow 'Install unknown apps' for Noor Al-Quran in Android Settings, then tap Retry.")
+                      return@Thread
+                    }
+
+                    val apkUri = FileProvider.getUriForFile(
+                      activity,
+                      "${activity.packageName}.fileprovider",
+                      destFile
+                    )
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                      setDataAndType(apkUri, "application/vnd.android.package-archive")
+                      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    activity.startActivity(installIntent)
+                    emitComplete(destFile.absolutePath)
+                  } finally {
+                    activeConn.disconnect()
+                  }
+                } catch (e: Exception) {
+                  tmpFile?.delete()
+                  emitError("${e.javaClass.simpleName}: ${e.message ?: "Unknown download error"}")
+                }
+              }.start()
             }
 
             @JavascriptInterface
@@ -557,11 +779,14 @@ jobs:
               return value
             }
 
+            @Volatile
+            private var cachedWebView: WebView? = null
+
             fun dispatchWebEvent(eventName: String, jsonStr: String) {
-              val webView = findWebView(window.decorView) ?: return
               val escaped = JSONObject.quote(jsonStr)
               val safeEvent = JSONObject.quote(eventName)
-              webView.post {
+              runOnUiThread {
+                val webView = cachedWebView ?: findWebView(window.decorView)?.also { cachedWebView = it } ?: return@runOnUiThread
                 webView.evaluateJavascript(
                   "window.dispatchEvent(new CustomEvent($safeEvent, { detail: JSON.parse($escaped) }));",
                   null
@@ -585,9 +810,12 @@ jobs:
             }
 
             private fun ensureBridge(webView: WebView?) {
-              if (webView != null && !bridgeAttached) {
-                bridgeAttached = true
-                webView.addJavascriptInterface(NoorAndroidBridge(this), "__NAQ_ANDROID__")
+              if (webView != null) {
+                cachedWebView = webView
+                if (!bridgeAttached) {
+                  bridgeAttached = true
+                  webView.addJavascriptInterface(NoorAndroidBridge(this), "__NAQ_ANDROID__")
+                }
               }
             }
 
