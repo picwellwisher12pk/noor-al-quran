@@ -190,17 +190,15 @@ jobs:
 
           PROGUARD_FILE="src-tauri/gen/android/app/proguard-rules.pro"
           if [ -f "$PROGUARD_FILE" ] && ! grep -q "NoorAndroidBridge" "$PROGUARD_FILE"; then
-            cat >> "$PROGUARD_FILE" <<'PROGUARD_EOF'
-
-# Keep custom WebView JavaScript bridge & @JavascriptInterface methods in release R8/ProGuard builds
--keepattributes JavascriptInterface
--keepattributes *Annotation*
--keepclassmembers class com.nooralquran.app.NoorAndroidBridge {
-    @android.webkit.JavascriptInterface <methods>;
-    public *;
-}
--keep class com.nooralquran.app.NoorAndroidBridge { *; }
-PROGUARD_EOF
+            printf '\n%s\n' \
+              '# Keep custom WebView JavaScript bridge & @JavascriptInterface methods in release R8/ProGuard builds' \
+              '-keepattributes JavascriptInterface' \
+              '-keepattributes *Annotation*' \
+              '-keepclassmembers class com.nooralquran.app.NoorAndroidBridge {' \
+              '    @android.webkit.JavascriptInterface <methods>;' \
+              '    public *;' \
+              '}' \
+              '-keep class com.nooralquran.app.NoorAndroidBridge { *; }' >> "$PROGUARD_FILE"
             echo "[CI] Added NoorAndroidBridge ProGuard keep rules to $PROGUARD_FILE."
           fi
 
