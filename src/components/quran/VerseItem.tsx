@@ -367,12 +367,6 @@ export function VerseItem({
               {isSajdahDone && <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />}
             </button>
           )}
-          {isLastRead && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30">
-              <RibbonMarkerIcon className="h-3 w-3" active />
-              <span>{isUrdu ? "آخری تلاوت" : "Last Read"}</span>
-            </span>
-          )}
         </div>
 
         {/* Desktop Action Buttons */}
