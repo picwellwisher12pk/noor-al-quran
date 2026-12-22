@@ -942,14 +942,28 @@ export default function MarketingHomePage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAboutOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer shrink-0"
-        >
-          <Info className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>About &amp; Du&apos;a</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 shrink-0">
+          <Link
+            href="/privacy"
+            className="px-3 py-2 rounded-xl text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors"
+          >
+            Privacy Policy
+          </Link>
+          <Link
+            href="/terms"
+            className="px-3 py-2 rounded-xl text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-card)] transition-colors"
+          >
+            Terms of Service
+          </Link>
+          <button
+            type="button"
+            onClick={() => setIsAboutOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--hover-bg)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer shrink-0"
+          >
+            <Info className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>About &amp; Du&apos;a</span>
+          </button>
+        </div>
       </footer>
     </div>
   );
