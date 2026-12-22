@@ -117,6 +117,9 @@ export const metadata: Metadata = {
     icon: "/favicon.ico",
     apple: "/icons/apple-touch-icon.png",
   },
+  verification: {
+    google: "kfbB6zjvLZV3Lrllcp8XrdzKaOOE-G9K7K6Izl5bRr4",
+  },
 };
 
 export default function RootLayout({
