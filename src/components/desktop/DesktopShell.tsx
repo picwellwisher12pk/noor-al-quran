@@ -55,7 +55,14 @@ export function DesktopShell({ children }: DesktopShellProps) {
 
   // Launch Setup Wizard automatically on first run inside the app
   useEffect(() => {
-    if (pathname === "/" || pathname.startsWith("/download")) return;
+    if (
+      pathname === "/" ||
+      pathname.startsWith("/download") ||
+      pathname.startsWith("/privacy") ||
+      pathname.startsWith("/terms")
+    ) {
+      return;
+    }
     try {
       const done = localStorage.getItem(SETUP_WIZARD_STORAGE_KEY);
       if (done !== "true") {
