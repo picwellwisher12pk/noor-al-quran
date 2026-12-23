@@ -241,7 +241,7 @@ jobs:
         with:
           name: Noor-Al-Quran-v${{ env.APP_VERSION }}-${{ matrix.platform.name }}
           path: dist-desktop/*
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload Platform Meta (for manifest job)
         uses: actions/upload-artifact@v4
@@ -372,7 +372,7 @@ jobs:
         with:
           name: updater-latest-json
           path: updater/latest.json
-          retention-days: 30
+          retention-days: 3
 
       - name: Attach updater manifest to GitHub Release
         if: inputs.upload_url != '' || (startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push')
