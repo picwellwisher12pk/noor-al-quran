@@ -885,9 +885,6 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.content.pm.ServiceInfo
-          import android.media.AudioAttributes
-          import android.media.AudioFocusRequest
-          import android.media.AudioManager
           import android.media.MediaMetadata
           import android.media.session.MediaSession
           import android.media.session.PlaybackState
@@ -932,39 +929,12 @@ jobs:
             private var mediaSession: MediaSession? = null
             private var wakeLock: PowerManager.WakeLock? = null
             private var wifiLock: WifiManager.WifiLock? = null
-            private var audioManager: AudioManager? = null
-            private var audioFocusRequest: AudioFocusRequest? = null
-            private var hasAudioFocus = false
-            private var pausedByTransientLoss = false
             private var currentIsPlaying = false
             private var currentTitle = "Noor Al-Quran"
             private var currentSubtitle = "Quran Recitation"
 
-            private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-              when (focusChange) {
-                AudioManager.AUDIOFOCUS_LOSS -> {
-                  pausedByTransientLoss = false
-                  hasAudioFocus = false
-                  dispatchMediaCommand("pause")
-                }
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                  if (currentIsPlaying) {
-                    pausedByTransientLoss = true
-                    dispatchMediaCommand("pause")
-                  }
-                }
-                AudioManager.AUDIOFOCUS_GAIN -> {
-                  if (pausedByTransientLoss) {
-                    pausedByTransientLoss = false
-                    dispatchMediaCommand("play")
-                  }
-                }
-              }
-            }
-
             override fun onCreate() {
               super.onCreate()
-              audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
               createNotificationChannel()
               initMediaSession()
             }
@@ -997,7 +967,6 @@ jobs:
 
             override fun onDestroy() {
               releaseWakeLocks()
-              abandonAudioFocus()
               mediaSession?.isActive = false
               mediaSession?.release()
               mediaSession = null
@@ -1044,7 +1013,9 @@ jobs:
               currentTitle = title
               currentSubtitle = subtitle
               if (isPlaying) {
-                requestAudioFocus()
+                // Do not request AudioFocus here: WebView's HTML5 <audio> already acquires
+                // AudioFocus on playback start; requesting a second AudioFocusRequest from this
+                // service steals focus from the WebView and causes it to pause after ~200-500ms.
                 acquireWakeLocks()
               } else {
                 releaseWakeLocks()
@@ -1130,40 +1101,6 @@ jobs:
               return PendingIntent.getService(
                 this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
               )
-            }
-
-            private fun requestAudioFocus() {
-              if (hasAudioFocus) return
-              val am = audioManager ?: return
-              val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                  .setAudioAttributes(
-                    AudioAttributes.Builder()
-                      .setUsage(AudioAttributes.USAGE_MEDIA)
-                      .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                      .build()
-                  )
-                  .setOnAudioFocusChangeListener(audioFocusListener)
-                  .build()
-                audioFocusRequest = req
-                am.requestAudioFocus(req)
-              } else {
-                @Suppress("DEPRECATION")
-                am.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
-              }
-              hasAudioFocus = (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
-            }
-
-            private fun abandonAudioFocus() {
-              if (!hasAudioFocus) return
-              val am = audioManager ?: return
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
-              } else {
-                @Suppress("DEPRECATION")
-                am.abandonAudioFocus(audioFocusListener)
-              }
-              hasAudioFocus = false
             }
 
             private fun acquireWakeLocks() {

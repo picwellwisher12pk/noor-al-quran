@@ -99,6 +99,10 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
     includeWordAudio,
     includeData,
     urduTranslationId: prefs.selectedUrduTranslationId,
+    translationAudioVoice:
+      prefs.showUrduTranslation || !prefs.showTranslation
+        ? prefs.urduTranslationAudioVoice || "urdu_shamshad_ali_khan_46kbps"
+        : prefs.englishTranslationAudioVoice || "Sahih_Intnl_Ibrahim_Walk_192kbps",
   };
 
   const handleDownloadActiveSurah = async () => {

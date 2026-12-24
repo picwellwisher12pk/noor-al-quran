@@ -8,7 +8,7 @@
  * Utilizes standard CacheStorage API with offline fallback.
  */
 
-import { fetchVerseAudioUrl, fetchVersesByChapter, WBW_CDN_URL } from "./quranApi";
+import { fetchVerseAudioUrl, fetchVersesByChapter, getTranslationAudioUrl, WBW_CDN_URL } from "./quranApi";
 import { normalizeAudioUrl } from "@/utils/audioResolver";
 import { CHAPTER_VERSE_COUNTS } from "@/utils/quranMeta";
 import { normalizeIndoPakArabicText } from "@/utils/quranWaqfMarks";
@@ -197,33 +197,24 @@ class OfflineDownloadManager {
     return caches.open(DATA_CACHE_NAME);
   }
 
-  /**
-   * Retrieves an offline verse audio object URL or original URL
-   */
-  public async getVerseAudioUrl(reciterId: number, verseKey: string): Promise<string | null> {
+  private async getCachedAudioUrl(requestKey: string): Promise<string | null> {
     const cache = await this.getAudioCache();
     if (!cache) return null;
-    const requestKey = `https://offline.noor-quran/audio/verse/${reciterId}/${verseKey}`;
     const match = await cache.match(requestKey);
     if (!match) return null;
     const blob = await match.blob();
     return URL.createObjectURL(blob);
   }
 
-  /**
-   * Caches a verse audio from a remote URL
-   */
-  public async cacheVerseAudio(reciterId: number, verseKey: string, remoteUrl: string): Promise<number> {
+  private async cacheAudioBlob(requestKey: string, remoteUrl: string): Promise<number> {
     const cache = await this.getAudioCache();
-    if (!cache) return 0;
-    const requestKey = `https://offline.noor-quran/audio/verse/${reciterId}/${verseKey}`;
+    if (!cache || !remoteUrl) return 0;
 
-    // Check if already in cache
     const existing = await cache.match(requestKey);
     if (existing) return 0;
 
     const res = await fetch(remoteUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status} fetching verse audio`);
+    if (!res.ok) throw new Error(`HTTP ${res.status} fetching audio`);
     const blob = await res.blob();
     const size = blob.size;
 
@@ -237,6 +228,41 @@ class OfflineDownloadManager {
       })
     );
     return size;
+  }
+
+  /**
+   * Retrieves an offline verse audio object URL or original URL
+   */
+  public async getVerseAudioUrl(reciterId: number, verseKey: string): Promise<string | null> {
+    return this.getCachedAudioUrl(`https://offline.noor-quran/audio/verse/${reciterId}/${verseKey}`);
+  }
+
+  /**
+   * Caches a verse audio from a remote URL
+   */
+  public async cacheVerseAudio(reciterId: number, verseKey: string, remoteUrl: string): Promise<number> {
+    return this.cacheAudioBlob(`https://offline.noor-quran/audio/verse/${reciterId}/${verseKey}`, remoteUrl);
+  }
+
+  /**
+   * Retrieves an offline translation audio object URL if cached
+   */
+  public async getTranslationAudioUrl(voice: string, verseKey: string): Promise<string | null> {
+    if (!voice || !verseKey) return null;
+    return this.getCachedAudioUrl(
+      `https://offline.noor-quran/audio/translation/${encodeURIComponent(voice)}/${verseKey}`
+    );
+  }
+
+  /**
+   * Caches a translation audio from a remote URL
+   */
+  public async cacheTranslationAudio(voice: string, verseKey: string, remoteUrl: string): Promise<number> {
+    if (!voice || !verseKey || !remoteUrl) return 0;
+    return this.cacheAudioBlob(
+      `https://offline.noor-quran/audio/translation/${encodeURIComponent(voice)}/${verseKey}`,
+      remoteUrl
+    );
   }
 
   /**
@@ -403,11 +429,14 @@ class OfflineDownloadManager {
 
     if (audioCache) {
       const keys = await audioCache.keys();
-      const versePrefix = `/audio/verse/`;
       const suffixMatch = `/${chapterId}:`;
       await Promise.all(
         keys
-          .filter((req) => req.url.includes(versePrefix) && req.url.includes(suffixMatch))
+          .filter(
+            (req) =>
+              (req.url.includes("/audio/verse/") || req.url.includes("/audio/translation/")) &&
+              req.url.includes(suffixMatch)
+          )
           .map((req) => audioCache.delete(req))
       );
     }
@@ -433,6 +462,7 @@ class OfflineDownloadManager {
       includeWordAudio?: boolean;
       includeData?: boolean;
       urduTranslationId?: number;
+      translationAudioVoice?: string;
     }
   ): Promise<void> {
     if (this.currentProgress.status === "downloading") {
@@ -452,6 +482,7 @@ class OfflineDownloadManager {
       includeWordAudio?: boolean;
       includeData?: boolean;
       urduTranslationId?: number;
+      translationAudioVoice?: string;
     },
     isBatchItem: boolean
   ): Promise<number> {
@@ -462,6 +493,7 @@ class OfflineDownloadManager {
       includeWordAudio = true,
       includeData = true,
       urduTranslationId = 234,
+      translationAudioVoice = "urdu_shamshad_ali_khan_46kbps",
     } = options;
 
     const totalAyahs = CHAPTER_VERSE_COUNTS[chapterId - 1] || 7;
@@ -527,6 +559,19 @@ class OfflineDownloadManager {
           if (audioUrl) {
             size = await this.cacheVerseAudio(reciterId, verseKey, audioUrl);
             bytesSum += size;
+          }
+
+          if (translationAudioVoice) {
+            try {
+              const trUrl = getTranslationAudioUrl(chapterId, a, translationAudioVoice);
+              if (trUrl) {
+                const trSize = await this.cacheTranslationAudio(translationAudioVoice, verseKey, trUrl);
+                size += trSize;
+                bytesSum += trSize;
+              }
+            } catch {
+              // Ignore missing translation audio for individual ayahs
+            }
           }
 
           completed += 1;
@@ -634,6 +679,7 @@ class OfflineDownloadManager {
       includeWordAudio?: boolean;
       includeData?: boolean;
       urduTranslationId?: number;
+      translationAudioVoice?: string;
     }
   ): Promise<void> {
     if (this.currentProgress.status === "downloading") {
@@ -702,6 +748,7 @@ class OfflineDownloadManager {
     includeWordAudio?: boolean;
     includeData?: boolean;
     urduTranslationId?: number;
+    translationAudioVoice?: string;
   }): Promise<void> {
     const allChapters = Array.from({ length: 114 }, (_, i) => i + 1);
     await this.downloadChaptersBatch(allChapters, "Downloading Complete Noble Quran", options);

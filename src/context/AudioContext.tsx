@@ -374,8 +374,32 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const preloadedNextAudioRef = useRef<{ verseKey: string; url: string; element?: HTMLAudioElement } | null>(null);
   const preloadedTranslationAudioRef = useRef<{ verseKey: string; url: string; element?: HTMLAudioElement } | null>(null);
 
+  const getActiveTranslationVoice = () => {
+    const activePrefs = prefsRef.current;
+    const activeLanguage = languageRef.current;
+    if (activeLanguage === "english" || (!activePrefs?.showUrduTranslation && activePrefs?.showTranslation)) {
+      return activePrefs?.englishTranslationAudioVoice || "Sahih_Intnl_Ibrahim_Walk_192kbps";
+    }
+    return activePrefs?.urduTranslationAudioVoice || "urdu_shamshad_ali_khan_46kbps";
+  };
+
+  const resolveTranslationAudioUrl = async (chapId: number, ayahNum: number, voice: string): Promise<string | null> => {
+    const key = `${chapId}:${ayahNum}`;
+    let url = await offlineStorage.getTranslationAudioUrl(voice, key);
+    if (!url && preloadedTranslationAudioRef.current?.verseKey === key && preloadedTranslationAudioRef.current?.url) {
+      url = preloadedTranslationAudioRef.current.url;
+    }
+    if (!url) {
+      url = getTranslationAudioUrl(chapId, ayahNum, voice);
+      if (url) {
+        offlineStorage.cacheTranslationAudio(voice, key, url).catch(() => {});
+      }
+    }
+    return url;
+  };
+
   // Proactively download/buffer translation audio for the current verse so it is ready the instant Arabic recitation ends
-  const preloadCurrentTranslationAudio = (chapId: number, currentKey: string) => {
+  const preloadCurrentTranslationAudio = async (chapId: number, currentKey: string) => {
     try {
       const activePrefs = prefsRef.current;
       if (!activePrefs?.playTranslationAudio || !currentKey) return;
@@ -383,15 +407,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       const parts = currentKey.split(":");
       const chapter = chapId || Number(parts[0]) || 1;
       const ayahNum = Number(parts[1]) || 1;
-      const activeLanguage = languageRef.current;
+      const voice = getActiveTranslationVoice();
 
-      let voice = activePrefs.urduTranslationAudioVoice || "urdu_shamshad_ali_khan_46kbps";
-      if (activeLanguage === "english" || (!activePrefs.showUrduTranslation && activePrefs.showTranslation)) {
-        voice = activePrefs.englishTranslationAudioVoice || "Sahih_Intnl_Ibrahim_Walk_192kbps";
-      }
-
-      const translationUrl = getTranslationAudioUrl(chapter, ayahNum, voice);
-      if (translationUrl) {
+      const translationUrl = await resolveTranslationAudioUrl(chapter, ayahNum, voice);
+      if (translationUrl && currentVerseKeyRef.current === currentKey) {
         const preAudio = new Audio();
         preAudio.preload = "auto";
         preAudio.src = translationUrl;
@@ -527,26 +546,22 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       translationAudioRef.current.pause();
       translationAudioRef.current.currentTime = 0;
 
-      try {
-        const activePrefs = prefsRef.current;
-        const activeLanguage = languageRef.current;
-        let voice = activePrefs?.urduTranslationAudioVoice || "urdu_shamshad_ali_khan_46kbps";
-        if (activeLanguage === "english" || (!activePrefs?.showUrduTranslation && activePrefs?.showTranslation)) {
-          voice = activePrefs?.englishTranslationAudioVoice || "Sahih_Intnl_Ibrahim_Walk_192kbps";
-        }
-        const parts = verseKey.split(":");
-        const chap = chapterId || Number(parts[0]) || 1;
-        const ayah = Number(parts[1]) || 1;
-        const trUrl = getTranslationAudioUrl(chap, ayah, voice);
-        if (trUrl) {
-          translationAudioRef.current.src = trUrl;
-          translationAudioRef.current.playbackRate = playbackRateRef.current;
-          translationAudioRef.current.preload = "auto";
-          translationAudioRef.current.load();
-        }
-      } catch (e) {
-        console.warn("Failed to preload translation audio:", e);
-      }
+      const voice = getActiveTranslationVoice();
+      const parts = verseKey.split(":");
+      const chap = chapterId || Number(parts[0]) || 1;
+      const ayah = Number(parts[1]) || 1;
+      resolveTranslationAudioUrl(chap, ayah, voice)
+        .then((trUrl) => {
+          if (trUrl && translationAudioRef.current && currentVerseKeyRef.current === verseKey) {
+            translationAudioRef.current.src = trUrl;
+            translationAudioRef.current.playbackRate = playbackRateRef.current;
+            translationAudioRef.current.preload = "auto";
+            translationAudioRef.current.load();
+          }
+        })
+        .catch((e) => {
+          console.warn("Failed to preload translation audio:", e);
+        });
     }
 
     const reciterId = currentReciterRef.current ? currentReciterRef.current.id : 7;
@@ -668,7 +683,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const toggleTranslationPlayPause = () => {
+  const toggleTranslationPlayPause = async () => {
     if (!translationAudioRef.current) return;
     if (isPlayingTranslationRef.current) {
       translationAudioRef.current.pause();
@@ -693,14 +708,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         const parts = currentVerseKeyRef.current.split(":");
         const chap = currentChapterIdRef.current || Number(parts[0]) || 1;
         const ayah = Number(parts[1]) || 1;
-        const activePrefs = prefsRef.current;
-        const activeLanguage = languageRef.current;
-        let voice = activePrefs?.urduTranslationAudioVoice || "urdu_shamshad_ali_khan_46kbps";
-        if (activeLanguage === "english" || (!activePrefs?.showUrduTranslation && activePrefs?.showTranslation)) {
-          voice = activePrefs?.englishTranslationAudioVoice || "Sahih_Intnl_Ibrahim_Walk_192kbps";
-        }
-        const url = getTranslationAudioUrl(chap, ayah, voice);
-        if (url) {
+        const voice = getActiveTranslationVoice();
+        const url = await resolveTranslationAudioUrl(chap, ayah, voice);
+        if (url && translationAudioRef.current) {
           translationAudioRef.current.src = url;
           translationAudioRef.current.playbackRate = playbackRateRef.current;
           translationAudioRef.current.play().then(() => {
