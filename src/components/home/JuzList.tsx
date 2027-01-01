@@ -4,6 +4,8 @@ import React from "react";
 import { Juz, Chapter } from "@/types/quran";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
+import { getSurahUrduMeta } from "@/data/surahNamesUrdu";
 
 interface JuzListProps {
   juzs: Juz[];
@@ -11,14 +13,20 @@ interface JuzListProps {
 }
 
 export function JuzList({ juzs, chapters }: JuzListProps) {
+  const { isUrdu } = useLanguage();
+
   // Helper to get chapter name by id
   const getChapterName = (idStr: string) => {
-    const ch = chapters.find((c) => c.id === Number(idStr));
+    const id = Number(idStr);
+    if (isUrdu) {
+      return getSurahUrduMeta(id).name_urdu_short;
+    }
+    const ch = chapters.find((c) => c.id === id);
     return ch ? ch.name_simple : `Surah ${idStr}`;
   };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" dir={isUrdu ? "rtl" : "ltr"}>
       {juzs.map((juz) => {
         const chapterIds = Object.keys(juz.verse_mapping);
         const firstChapterId = chapterIds[0];
@@ -36,23 +44,24 @@ export function JuzList({ juzs, chapters }: JuzListProps) {
                   {juz.juz_number}
                 </span>
                 <span className="text-xs text-[var(--muted-foreground)] font-medium">
-                  {juz.verses_count} Verses
+                  {juz.verses_count} {isUrdu ? "آیات" : "Verses"}
                 </span>
               </div>
 
-              <h3 className="font-semibold text-[var(--foreground)] text-base group-hover:text-emerald-400 transition-colors">
-                Juz {juz.juz_number}
+              <h3 className={`font-semibold text-[var(--foreground)] text-base group-hover:text-emerald-400 transition-colors ${isUrdu ? "font-urdu" : ""}`}>
+                {isUrdu ? `پارہ ${juz.juz_number}` : `Juz ${juz.juz_number}`}
               </h3>
 
-              <div className="text-xs text-[var(--muted-foreground)] mt-2 space-y-1">
+              <div className={`text-xs text-[var(--muted-foreground)] mt-2 space-y-1 ${isUrdu ? "font-urdu" : ""}`}>
                 <p>
-                  Starts at:{" "}
+                  {isUrdu ? "آغاز: " : "Starts at: "}
                   <span className="text-emerald-400 font-medium">
                     {getChapterName(firstChapterId)} ({firstChapterRange})
                   </span>
                 </p>
                 <p className="text-[11px] line-clamp-1">
-                  Encompasses: {chapterIds.map((id) => getChapterName(id)).join(", ")}
+                  {isUrdu ? "شامل سورتیں: " : "Encompasses: "}
+                  {chapterIds.map((id) => getChapterName(id)).join(isUrdu ? "، " : ", ")}
                 </p>
               </div>
             </div>
@@ -62,7 +71,8 @@ export function JuzList({ juzs, chapters }: JuzListProps) {
                 href={`/surah/${firstChapterId}?ayah=${startAyah}`}
                 className="px-3 py-1.5 rounded-lg bg-emerald-600/15 hover:bg-emerald-600 text-emerald-400 hover:text-white text-xs font-semibold transition-all flex items-center gap-1.5"
               >
-                <BookOpen className="h-3.5 w-3.5" /> Read Juz {juz.juz_number}
+                <BookOpen className="h-3.5 w-3.5" />
+                {isUrdu ? `پارہ ${juz.juz_number} پڑھیں` : `Read Juz ${juz.juz_number}`}
               </Link>
             </div>
           </div>

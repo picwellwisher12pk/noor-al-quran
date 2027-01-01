@@ -392,48 +392,66 @@ export function resetReadingActivityStore(): ReadingStreakSummary {
 
 /**
  * Developer helper for testing calendar, heatmap, and streak visuals during development.
- * Populates realistic reading sessions for the current month across all 4 intensity tiers.
+ * Populates a 38-day continuous streak plus 5 months of varied historical sessions.
  */
 export function seedSampleActivityDataForTesting(): ReadingStreakSummary {
   if (typeof window === "undefined") return loadReadingStreakSummary();
 
   const now = new Date();
   const records: Record<string, DailyReadingRecord> = {};
-
-  // Sample activity patterns matching realistic reading sessions across all tiers
-  const sampleVolumes = [
-    { dayOffset: 0, ayahs: 16, words: 12, minutes: 20 }, // Today (Tier 3)
-    { dayOffset: 1, ayahs: 30, words: 0, minutes: 35 },  // Yesterday (Tier 3)
-    { dayOffset: 2, ayahs: 25, words: 8, minutes: 28 },  // 2 days ago (Tier 3)
-    { dayOffset: 3, ayahs: 42, words: 15, minutes: 45 }, // 3 days ago (Tier 4 Khatmah)
-    { dayOffset: 4, ayahs: 18, words: 5, minutes: 22 },  // 4 days ago (Tier 3)
-    { dayOffset: 6, ayahs: 6, words: 0, minutes: 10 },   // 6 days ago (Tier 2)
-    { dayOffset: 7, ayahs: 8, words: 4, minutes: 12 },   // 7 days ago (Tier 2)
-    { dayOffset: 8, ayahs: 22, words: 0, minutes: 25 },  // 8 days ago (Tier 3)
-    { dayOffset: 10, ayahs: 4, words: 10, minutes: 15 }, // 10 days ago (Tier 1)
-    { dayOffset: 12, ayahs: 35, words: 20, minutes: 40 },// 12 days ago (Tier 4)
-    { dayOffset: 13, ayahs: 12, words: 0, minutes: 16 }, // 13 days ago (Tier 2)
-    { dayOffset: 14, ayahs: 3, words: 0, minutes: 8 },   // 14 days ago (Tier 1)
+  const chapterSets = [
+    [1, 2],
+    [3, 4],
+    [12, 13],
+    [18, 19],
+    [36, 55, 67],
+    [78, 79, 80],
   ];
 
-  for (const s of sampleVolumes) {
-    const d = new Date();
-    d.setDate(now.getDate() - s.dayOffset);
+  const makeRecord = (dayOffset: number, ayahs: number, words: number, minutes: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
     const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const chapters = chapterSets[dayOffset % chapterSets.length];
+    const primaryChapter = chapters[0];
     records[dateStr] = {
       date: dateStr,
-      ayahsRead: s.ayahs,
-      verses: Array.from({ length: Math.min(s.ayahs, 5) }).map((_, idx) => `1:${idx + 1}`),
-      chapters: [1, 18, 36],
-      wordsStudied: s.words,
-      minutesSpent: s.minutes,
-      lastUpdated: new Date().toISOString(),
+      ayahsRead: ayahs,
+      verses: Array.from({ length: Math.min(ayahs, 6) }).map((_, idx) => `${primaryChapter}:${idx + 1}`),
+      chapters,
+      wordsStudied: words,
+      minutesSpent: minutes,
+      lastUpdated: d.toISOString(),
     };
+  };
+
+  // 1. Continuous 38-day streak ending today (varied tiers, higher on Fridays)
+  for (let dayOffset = 0; dayOffset < 38; dayOffset++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
+    const isFriday = d.getDay() === 5;
+    const basePattern = [18, 32, 24, 48, 12, 7, 40, 22, 15, 55, 9, 28, 36, 14];
+    const ayahs = isFriday ? 64 + (dayOffset % 22) : basePattern[dayOffset % basePattern.length];
+    const words = (dayOffset % 3 === 0 ? 14 : 6) + (dayOffset % 9);
+    const minutes = Math.max(8, Math.round(ayahs * 1.15));
+    makeRecord(dayOffset, ayahs, words, minutes);
+  }
+
+  // 2. Historical sessions across the previous ~5 months for Monthly Growth & Heatmap
+  for (let dayOffset = 41; dayOffset <= 155; dayOffset++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
+    const isFriday = d.getDay() === 5;
+    // Log ~60% of days historically with realistic gaps and varied intensity
+    if (!isFriday && dayOffset % 5 === 0) continue;
+    if (!isFriday && dayOffset % 7 === 3) continue;
+
+    const ayahs = isFriday ? 52 + (dayOffset % 28) : 6 + ((dayOffset * 7) % 38);
+    const words = dayOffset % 2 === 0 ? 8 + (dayOffset % 12) : 0;
+    const minutes = Math.max(6, Math.round(ayahs * 1.1));
+    makeRecord(dayOffset, ayahs, words, minutes);
   }
 
   const store = {
-    currentStreak: 5,
-    longestStreak: 12,
+    currentStreak: 38,
+    longestStreak: 38,
     lastActiveDate: getTodayString(),
     records,
   };

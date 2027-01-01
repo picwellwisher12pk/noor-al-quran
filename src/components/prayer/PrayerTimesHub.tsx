@@ -524,7 +524,7 @@ export function PrayerTimesHub() {
 
           {/* Daylight Progress Bar */}
           <div className="space-y-1.5">
-            <div className="h-2 w-full rounded-full bg-[var(--surface-sunken)] overflow-hidden">
+            <div className="h-0.5 w-full rounded-full bg-[var(--surface-sunken)] overflow-hidden">
               <div
                 className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
                 style={{ width: `${liveStatus.dayProgress}%` }}

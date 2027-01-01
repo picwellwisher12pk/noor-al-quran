@@ -352,7 +352,7 @@ export function SessionRunner() {
             </div>
 
             {/* Progress Line */}
-            <div className="w-full h-1.5 bg-[var(--surface-sunken)] border border-[var(--border-subtle)] rounded-full overflow-hidden">
+            <div className="w-full h-0.5 bg-[var(--surface-sunken)] rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
                 style={{ width: `${((currentIndex + 1) / total) * 100}%` }}

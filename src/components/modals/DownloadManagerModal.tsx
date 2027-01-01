@@ -9,6 +9,8 @@ import {
   offlineStorage,
   DownloadProgress,
   OfflineSurahMeta,
+  OfflineStorageBreakdown,
+  DownloadJobRecord,
   formatBytes,
   estimateSurahBytes,
   estimateFullQuranBytes,
@@ -25,6 +27,8 @@ import {
   Search,
   Check,
   Layers,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 interface DownloadManagerModalProps {
@@ -41,26 +45,48 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress>(offlineStorage.getProgress());
   const [offlineMeta, setOfflineMeta] = useState<Record<number, OfflineSurahMeta>>({});
   const [storageUsage, setStorageUsage] = useState<{ usageMB: number; quotaMB: number }>({ usageMB: 0, quotaMB: 0 });
+  const [breakdown, setBreakdown] = useState<OfflineStorageBreakdown>({
+    dataBytes: 0,
+    verseAudioBytes: 0,
+    translationAudioBytes: 0,
+    wordAudioBytes: 0,
+    totalBytes: 0,
+    assetCount: 0,
+  });
+  const [pendingJob, setPendingJob] = useState<DownloadJobRecord | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedChapters, setSelectedChapters] = useState<number[]>([]);
+  const [showStorageDetails, setShowStorageDetails] = useState(false);
 
-  // Download options
-  const [includeVerseAudio, setIncludeVerseAudio] = useState(true);
-  const [includeWordAudio, setIncludeWordAudio] = useState(true);
+  // Download options (Word-by-Word is opt-in to avoid downloading 77k+ small files unexpectedly)
   const [includeData, setIncludeData] = useState(true);
+  const [includeVerseAudio, setIncludeVerseAudio] = useState(true);
+  const [includeTranslationAudio, setIncludeTranslationAudio] = useState(
+    Boolean(prefs.playTranslationAudio)
+  );
+  const [includeWordAudio, setIncludeWordAudio] = useState(false);
 
   // App-based confirm dialog state for clearing cache
   const [showClearConfirm, setShowClearConfirm] = useState<"audio" | "all" | null>(null);
 
   const refreshStorageInfo = async () => {
-    setOfflineMeta(offlineStorage.getOfflineMeta());
-    const stats = await offlineStorage.getStorageUsage();
+    const [meta, stats, bd, pending] = await Promise.all([
+      offlineStorage.loadOfflineMeta(),
+      offlineStorage.getStorageUsage(),
+      offlineStorage.getStorageBreakdown(),
+      offlineStorage.getPendingJob(),
+    ]);
+    setOfflineMeta(meta);
     setStorageUsage(stats);
+    setBreakdown(bd);
+    setPendingJob(pending);
   };
 
   useEffect(() => {
     if (!isOpen) return;
-    refreshStorageInfo();
+    queueMicrotask(() => {
+      void refreshStorageInfo();
+    });
     const unsubscribe = offlineStorage.subscribe((prog) => {
       setDownloadProgress(prog);
       if (prog.status === "completed" || prog.status === "idle") {
@@ -84,20 +110,23 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
   const currentEst = estimateSurahBytes(activeChapter.id, {
     includeData,
     includeVerseAudio,
+    includeTranslationAudio,
     includeWordAudio,
   });
 
   const fullEst = estimateFullQuranBytes({
     includeData,
     includeVerseAudio,
+    includeTranslationAudio,
     includeWordAudio,
   });
 
   const downloadOpts = {
     reciterId: activeReciterId,
-    includeVerseAudio,
-    includeWordAudio,
     includeData,
+    includeVerseAudio,
+    includeTranslationAudio,
+    includeWordAudio,
     urduTranslationId: prefs.selectedUrduTranslationId,
     translationAudioVoice:
       prefs.showUrduTranslation || !prefs.showTranslation
@@ -202,7 +231,12 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
         const estBytes = chapterIds.reduce(
           (sum, id) =>
             sum +
-            estimateSurahBytes(id, { includeData, includeVerseAudio, includeWordAudio }).totalBytes,
+            estimateSurahBytes(id, {
+              includeData,
+              includeVerseAudio,
+              includeTranslationAudio,
+              includeWordAudio,
+            }).totalBytes,
           0
         );
         const readyCount = chapterIds.filter(
@@ -217,7 +251,15 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
           readyCount,
         };
       });
-  }, [juzs, includeData, includeVerseAudio, includeWordAudio, offlineMeta, activeReciterId]);
+  }, [
+    juzs,
+    includeData,
+    includeVerseAudio,
+    includeTranslationAudio,
+    includeWordAudio,
+    offlineMeta,
+    activeReciterId,
+  ]);
 
   const progressPercent =
     downloadProgress.totalItems > 0
@@ -236,73 +278,118 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
         </div>
       }
     >
-      <div className="space-y-4">
-        {/* Storage Bar, In-Modal Reciter Switcher & Clear Actions */}
-        <div className="p-3.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex flex-col gap-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/20 flex items-center justify-center text-[var(--primary)] shrink-0">
-                <HardDrive className="h-5 w-5" />
+      <div className="space-y-2.5">
+        {/* Compact Storage Summary Bar */}
+        <div className="px-3 py-2 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <HardDrive className="h-4 w-4 text-[var(--primary)] shrink-0" />
+              <div className="text-xs font-semibold text-[var(--foreground)] truncate">
+                <span className="text-[var(--primary)] font-mono">{storageUsage.usageMB} MB</span>
+                <span className="text-[var(--muted-foreground)] font-normal">
+                  {" "}used
+                  {storageUsage.quotaMB > 0
+                    ? ` · ~${Math.round(storageUsage.quotaMB / 1024)} GB free`
+                    : ""}
+                </span>
               </div>
-              <div>
-                <div className="text-xs font-semibold text-[var(--foreground)]">
-                  Offline Cache: <span className="text-[var(--primary)] font-mono">{storageUsage.usageMB} MB</span>
-                  {storageUsage.quotaMB > 0 && (
-                    <span className="text-[var(--muted-foreground)] font-normal text-[11px]">
-                      {" "}
-                      (of ~{Math.round(storageUsage.quotaMB / 1024)} GB available)
-                    </span>
+              {breakdown.totalBytes > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowStorageDetails((v) => !v)}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                >
+                  <span>Details</span>
+                  {showStorageDetails ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
                   )}
-                </div>
-                <div className="text-[11px] text-[var(--muted-foreground)]">
-                  Includes Arabic text, English &amp; Urdu translations
-                </div>
-              </div>
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-center">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowClearConfirm("audio")}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--muted-foreground)] hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                className="px-2 py-1 rounded-lg text-[11px] font-medium bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--muted-foreground)] hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
               >
                 Clear Audio
               </button>
               <button
                 type="button"
                 onClick={() => setShowClearConfirm("all")}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--muted-foreground)] hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                className="px-2 py-1 rounded-lg text-[11px] font-medium bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--muted-foreground)] hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
               >
                 Delete All
               </button>
             </div>
           </div>
 
-          {/* In-Modal Reciter Selector */}
-          {reciters.length > 0 && (
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
-              <label htmlFor="dl-reciter-select" className="text-[var(--muted-foreground)] font-medium shrink-0">
-                Audio Reciter:
-              </label>
-              <select
-                id="dl-reciter-select"
-                value={activeReciterId}
-                onChange={(e) => {
-                  const found = reciters.find((r) => r.id === Number(e.target.value));
-                  if (found) setReciter(found);
-                }}
-                disabled={isDownloading}
-                className="flex-1 max-w-xs px-2.5 py-1.5 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
-              >
-                {reciters.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.reciter_name} {r.style ? `(${r.style})` : ""}
-                  </option>
-                ))}
-              </select>
+          {/* Collapsible Per-Category Storage Breakdown */}
+          {showStorageDetails && breakdown.totalBytes > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
+              <div className="px-2 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-between">
+                <span className="text-[var(--muted-foreground)]">Text</span>
+                <span className="font-mono font-semibold text-[var(--foreground)]">
+                  {formatBytes(breakdown.dataBytes)}
+                </span>
+              </div>
+              <div className="px-2 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-between">
+                <span className="text-[var(--muted-foreground)]">Arabic</span>
+                <span className="font-mono font-semibold text-[var(--foreground)]">
+                  {formatBytes(breakdown.verseAudioBytes)}
+                </span>
+              </div>
+              <div className="px-2 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-between">
+                <span className="text-[var(--muted-foreground)]">Translation</span>
+                <span className="font-mono font-semibold text-[var(--foreground)]">
+                  {formatBytes(breakdown.translationAudioBytes)}
+                </span>
+              </div>
+              <div className="px-2 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-between">
+                <span className="text-[var(--muted-foreground)]">Words</span>
+                <span className="font-mono font-semibold text-[var(--foreground)]">
+                  {formatBytes(breakdown.wordAudioBytes)}
+                </span>
+              </div>
             </div>
           )}
         </div>
+
+        {/* Resumable Interrupted Download Banner */}
+        {pendingJob && !isDownloading && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="text-xs">
+              <div className="font-semibold text-amber-700 dark:text-amber-300">
+                Interrupted Download: {pendingJob.taskTitle}
+              </div>
+              <div className="text-[11px] text-[var(--muted-foreground)]">
+                {pendingJob.completedChapterIds.length} of {pendingJob.chapterIds.length} Surahs completed
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => offlineStorage.resumePendingJob(pendingJob)}
+                className="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary)]/85 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Play className="h-3 w-3" /> Resume
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await offlineStorage.dismissPendingJob(pendingJob.id);
+                  setPendingJob(null);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-xs cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Live Active Download Monitor Card */}
         {isDownloading && (
@@ -320,7 +407,7 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
               </span>
             </div>
 
-            <div className="w-full h-2 rounded-full bg-[var(--surface-raised)] overflow-hidden">
+            <div className="w-full h-0.5 rounded-full bg-[var(--surface-raised)] overflow-hidden">
               <div
                 className="h-full bg-[var(--primary)] transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
@@ -365,40 +452,50 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
           </div>
         )}
 
-        {/* Global Download Options Checkboxes */}
-        <div className="p-3 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] space-y-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] block">
-            Download Content Package
-          </span>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-            <label className="flex items-center gap-2 p-2 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeData}
-                onChange={(e) => setIncludeData(e.target.checked)}
-                className="accent-[var(--primary)] rounded"
-              />
-              <span>Text &amp; Translations</span>
-            </label>
-            <label className="flex items-center gap-2 p-2 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeVerseAudio}
-                onChange={(e) => setIncludeVerseAudio(e.target.checked)}
-                className="accent-[var(--primary)] rounded"
-              />
-              <span>Verse Recitations</span>
-            </label>
-            <label className="flex items-center gap-2 p-2 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeWordAudio}
-                onChange={(e) => setIncludeWordAudio(e.target.checked)}
-                className="accent-[var(--primary)] rounded"
-              />
-              <span>Word-by-Word Audio</span>
-            </label>
+        {/* Compact Package Chips + Reciter Bar */}
+        <div className="px-3 py-2 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {[
+              { label: "Text & Trans", checked: includeData, toggle: () => setIncludeData((v) => !v) },
+              { label: "Arabic Audio", checked: includeVerseAudio, toggle: () => setIncludeVerseAudio((v) => !v) },
+              { label: "Trans Audio", checked: includeTranslationAudio, toggle: () => setIncludeTranslationAudio((v) => !v) },
+              { label: "Word Audio", checked: includeWordAudio, toggle: () => setIncludeWordAudio((v) => !v) },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.toggle}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-medium transition-colors cursor-pointer ${
+                  item.checked
+                    ? "bg-[var(--primary)]/12 border-[var(--primary)]/40 text-[var(--primary)]"
+                    : "bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                <Check className={`h-3 w-3 ${item.checked ? "opacity-100" : "opacity-25"}`} />
+                <span>{item.label}</span>
+              </button>
+            ))}
           </div>
+
+          {reciters.length > 0 && (
+            <select
+              id="dl-reciter-select"
+              aria-label="Audio Reciter"
+              value={activeReciterId}
+              onChange={(e) => {
+                const found = reciters.find((r) => r.id === Number(e.target.value));
+                if (found) setReciter(found);
+              }}
+              disabled={isDownloading}
+              className="px-2 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] max-w-[200px]"
+            >
+              {reciters.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.reciter_name} {r.style ? `(${r.style})` : ""}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {/* Navigation Tabs */}
@@ -534,7 +631,7 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
               )}
             </div>
 
-            <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
+            <div className="max-h-[380px] sm:max-h-[420px] overflow-y-auto space-y-1.5 pr-1">
               {filteredChapters.map((ch) => {
                 const meta = offlineMeta[ch.id];
                 const isDownloaded = meta?.hasText && meta?.verseAudioReciters?.includes(activeReciterId);
@@ -618,7 +715,7 @@ export function DownloadManagerModal({ isOpen, onClose }: DownloadManagerModalPr
 
         {/* Tab 3: By Juz (1–30) */}
         {activeTab === "juz" && (
-          <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+          <div className="max-h-[380px] sm:max-h-[420px] overflow-y-auto space-y-2 pr-1">
             {uniqueJuzs.length === 0 ? (
               <div className="p-6 text-center text-xs text-[var(--muted-foreground)]">
                 Loading Juz catalog...

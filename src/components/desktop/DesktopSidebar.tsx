@@ -671,7 +671,7 @@ export function DesktopSidebar() {
                         {targetInfo.percentageCompleted.toFixed(1)}%
                       </span>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-[var(--surface-raised)] overflow-hidden">
+                    <div className="w-full h-0.5 rounded-full bg-[var(--surface-raised)] overflow-hidden">
                       <div
                         className="h-full bg-gradient-to-r from-[var(--primary)] to-amber-400 rounded-full transition-all duration-500"
                         style={{ width: `${targetInfo.percentageCompleted}%` }}

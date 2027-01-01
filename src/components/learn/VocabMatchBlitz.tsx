@@ -275,7 +275,7 @@ export function VocabMatchBlitz({
       </div>
 
       {/* Timer Bar */}
-      <div className="w-full h-2 bg-[var(--surface-card)] rounded-full overflow-hidden border border-[var(--border-subtle)]">
+      <div className="w-full h-0.5 bg-[var(--surface-card)] rounded-full overflow-hidden">
         <div
           className={`h-full transition-all duration-1000 ${
             timeLeft <= 5

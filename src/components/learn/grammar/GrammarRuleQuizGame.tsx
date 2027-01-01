@@ -200,7 +200,7 @@ export function GrammarRuleQuizGame() {
           <span className="font-bold text-[var(--foreground)]">
             {isUrdu ? `سوال ${currentIndex + 1} از ${TOTAL_ROUNDS}` : `Question ${currentIndex + 1}/${TOTAL_ROUNDS}`}
           </span>
-          <div className="w-24 h-1.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
+          <div className="w-24 h-0.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
             <div
               className="h-full bg-blue-500 transition-all duration-300"
               style={{ width: `${((currentIndex + 1) / TOTAL_ROUNDS) * 100}%` }}

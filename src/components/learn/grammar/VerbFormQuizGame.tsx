@@ -270,7 +270,7 @@ export function VerbFormQuizGame() {
           <span className="font-bold text-[var(--foreground)]">
             {isUrdu ? `سوال ${currentIndex + 1} از ${TOTAL_QUESTIONS}` : `Question ${currentIndex + 1}/${TOTAL_QUESTIONS}`}
           </span>
-          <div className="w-24 h-1.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
+          <div className="w-24 h-0.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
             <div
               className="h-full bg-emerald-500 transition-all duration-300"
               style={{ width: `${((currentIndex + 1) / TOTAL_QUESTIONS) * 100}%` }}

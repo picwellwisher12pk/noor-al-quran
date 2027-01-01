@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Chapter, Juz } from "@/types/quran";
 import { SurahList } from "./SurahList";
 import { JuzList } from "./JuzList";
+import { useLanguage } from "@/context/LanguageContext";
 
 interface QuranDirectoryTabsProps {
   chapters: Chapter[];
@@ -12,6 +13,7 @@ interface QuranDirectoryTabsProps {
 
 export function QuranDirectoryTabs({ chapters, juzs }: QuranDirectoryTabsProps) {
   const [activeTab, setActiveTab] = useState<"surah" | "juz">("surah");
+  const { isUrdu } = useLanguage();
 
   return (
     <div className="space-y-4">
@@ -27,7 +29,7 @@ export function QuranDirectoryTabs({ chapters, juzs }: QuranDirectoryTabsProps) 
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
             }`}
           >
-            Surahs (114)
+            {isUrdu ? "سورتیں (114)" : "Surahs (114)"}
           </button>
           <button
             type="button"
@@ -38,7 +40,7 @@ export function QuranDirectoryTabs({ chapters, juzs }: QuranDirectoryTabsProps) 
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
             }`}
           >
-            Juzs (30)
+            {isUrdu ? "پارے (30)" : "Juzs (30)"}
           </button>
         </div>
       </div>

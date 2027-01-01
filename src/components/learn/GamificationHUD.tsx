@@ -71,7 +71,7 @@ export function GamificationHUD() {
               </div>
 
               {/* Mini Level XP Progress Bar */}
-              <div className="w-28 sm:w-36 h-1.5 bg-black/10 dark:bg-black/40 rounded-full mt-1 overflow-hidden border border-black/5 dark:border-white/5">
+              <div className="w-28 sm:w-36 h-0.5 bg-black/10 dark:bg-white/10 rounded-full mt-1 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
                   style={{ width: `${progressPct}%` }}

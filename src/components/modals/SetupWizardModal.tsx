@@ -332,7 +332,7 @@ export function SetupWizardModal({
             })}
           </div>
 
-          <div className="hidden md:block w-full h-1.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
+          <div className="hidden md:block w-full h-0.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
             <div
               className="h-full bg-emerald-600 transition-all duration-300 rounded-full"
               style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}

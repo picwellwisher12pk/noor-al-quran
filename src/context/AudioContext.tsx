@@ -35,6 +35,7 @@ interface AudioContextType {
   repeatMode: RepeatMode;
   playVerse: (chapterId: number, verseKey: string, versesList?: Verse[], options?: PlayVerseOptions) => Promise<void>;
   playSurah: (chapterId: number, startAyah?: number, versesList?: Verse[]) => Promise<void>;
+  preloadVerseAudio: (chapterId: number, ayahNum: number) => Promise<void>;
   updateVersesQueue: (verses: Verse[]) => void;
   playWord: (audioUrl: string) => void;
   togglePlayPause: () => void;
@@ -634,6 +635,15 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     await playVerse(chapterId, `${chapterId}:${startAyah}`, versesList);
   };
 
+  const preloadVerseAudio = async (chapterId: number, ayahNum: number) => {
+    try {
+      const reciterId = currentReciterRef.current ? currentReciterRef.current.id : 7;
+      await resolveVerseAudioUrl(reciterId, `${chapterId}:${ayahNum}`);
+    } catch (e) {
+      console.warn("Preload verse audio skipped:", e);
+    }
+  };
+
   const updateVersesQueue = (verses: Verse[]) => {
     if (verses && verses.length > 0) {
       versesQueueRef.current = verses;
@@ -1002,6 +1012,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         repeatMode,
         playVerse,
         playSurah,
+        preloadVerseAudio,
         updateVersesQueue,
         playWord,
         togglePlayPause,

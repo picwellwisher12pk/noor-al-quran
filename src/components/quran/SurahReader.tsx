@@ -70,6 +70,9 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const targetAyah = searchParams.get("ayah");
+  const shouldAutoplay = searchParams.get("autoplay") === "1";
+  const autoplayTriggeredRef = useRef(false);
+  const [waitingForAutoplay, setWaitingForAutoplay] = useState(false);
   const { lastRead } = useBookmarks();
   const { plan, targetInfo } = useKhatmah();
   const { prefs } = useReadingPreferences();
@@ -81,6 +84,8 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
     isPlaying,
     isPlayingTranslation,
     isTranslationLoading,
+    playSurah,
+    preloadVerseAudio,
     updateVersesQueue,
     isPlayingBismillah,
   } = useAudio();
@@ -197,6 +202,42 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
       }
     }
   }, [targetAyah, jumpToAyah]);
+
+  // Wait for Arabic + translation text and audio before starting autoplay
+  useEffect(() => {
+    if (!shouldAutoplay || autoplayTriggeredRef.current) return;
+
+    const desiredAyah = Number(targetAyah) || 1;
+    const readyVerse = verses.find((v) => v.verse_number === desiredAyah);
+    const hasTextReady = Boolean(readyVerse && (readyVerse.text_uthmani || readyVerse.text_indopak));
+
+    if (!hasTextReady) {
+      setWaitingForAutoplay(true);
+      return;
+    }
+
+    autoplayTriggeredRef.current = true;
+    let isCancelled = false;
+
+    const prepareAndPlay = async () => {
+      setWaitingForAutoplay(true);
+      try {
+        await preloadVerseAudio(chapter.id, desiredAyah);
+        if (!isCancelled) {
+          void playSurah(chapter.id, desiredAyah, verses);
+        }
+      } finally {
+        if (!isCancelled) {
+          setWaitingForAutoplay(false);
+        }
+      }
+    };
+
+    void prepareAndPlay();
+    return () => {
+      isCancelled = true;
+    };
+  }, [shouldAutoplay, targetAyah, verses, chapter.id, preloadVerseAudio, playSurah]);
 
   // Load the next page of verses for continuous reading / infinite scrolling
   const loadMoreVerses = useCallback(async () => {
@@ -922,6 +963,18 @@ export function SurahReader({ chapter, initialVerses, totalPages }: SurahReaderP
           </div>
         )}
       </div>
+
+      {/* Waiting Pill while Arabic, Translation & Audio finish preparing for autoplay */}
+      {waitingForAutoplay && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--surface-raised)]/95 border border-emerald-500/40 text-[var(--foreground)] text-xs font-semibold shadow-lg backdrop-blur-md">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
+          <span>
+            {isUrdu
+              ? "آیات، ترجمہ اور تلاوت لوڈ ہو رہی ہے..."
+              : "Preparing Arabic, translation & audio..."}
+          </span>
+        </div>
+      )}
 
       {/* Floating Gentle Re-center Pill when user scrolled away during recitation or translation */}
       {isActivePlayback && isDetachedFromRecitation && currentVerseKey && isRecitingVerseOffscreen && (

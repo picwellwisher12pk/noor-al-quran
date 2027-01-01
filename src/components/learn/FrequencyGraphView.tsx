@@ -230,7 +230,7 @@ export function FrequencyGraphView({
               <span>{isUrdu ? "پہلے 20 الفاظ" : "Top 20 Words"}</span>
               <span className="font-mono font-bold text-sky-600 dark:text-sky-400">~25% {isUrdu ? "احاطہ" : "Coverage"}</span>
             </div>
-            <div className="w-full bg-[var(--surface-raised)] h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-[var(--surface-raised)] h-0.5 rounded-full overflow-hidden">
               <div className="bg-sky-500 h-full rounded-full" style={{ width: "25%" }} />
             </div>
             <p className="text-[11px] text-[var(--muted-foreground)]">
@@ -244,7 +244,7 @@ export function FrequencyGraphView({
               <span>{isUrdu ? "پہلے 70 الفاظ" : "Top 70 Words"}</span>
               <span className="font-mono font-bold text-amber-600 dark:text-amber-400">~50% {isUrdu ? "احاطہ" : "Coverage"}</span>
             </div>
-            <div className="w-full bg-[var(--surface-raised)] h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-[var(--surface-raised)] h-0.5 rounded-full overflow-hidden">
               <div className="bg-amber-500 h-full rounded-full" style={{ width: "50%" }} />
             </div>
             <p className="text-[11px] text-[var(--muted-foreground)]">
@@ -260,7 +260,7 @@ export function FrequencyGraphView({
                 {paretoStats.totalPoolPct}% {isUrdu ? "احاطہ" : "Coverage"}
               </span>
             </div>
-            <div className="w-full bg-[var(--surface-raised)] h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-[var(--surface-raised)] h-0.5 rounded-full overflow-hidden">
               <div
                 className="bg-emerald-500 h-full rounded-full"
                 style={{ width: `${Math.min(100, Number(paretoStats.totalPoolPct))}%` }}
@@ -496,7 +496,7 @@ export function FrequencyGraphView({
 
               {/* Row Bottom: Scaled Comparative Horizontal Bar */}
               <div className="space-y-1">
-                <div className="w-full bg-[var(--surface-card)] h-3 rounded-full overflow-hidden border border-[var(--border-subtle)] p-0.5 flex items-center">
+                <div className="w-full bg-[var(--surface-card)] h-0.5 rounded-full overflow-hidden flex items-center">
                   <div
                     className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${getBarGradient(
                       word.pos

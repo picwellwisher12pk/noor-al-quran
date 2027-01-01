@@ -1839,11 +1839,6 @@ export function SettingsModal({
                   <span>{isUrdu ? "آف لائن ڈاؤنلوڈز کا انتظام کریں" : "Manage Offline Audios & Downloads"}</span>
                 </button>
               </div>
-
-              {/* In-App Update Checker */}
-              <div className="pt-2">
-                <UpdateChecker />
-              </div>
             </div>
           )}
 

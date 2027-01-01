@@ -232,7 +232,7 @@ export function UpdatePromptModal({
                 <span className="font-mono text-[11px]">{progress.percent}%</span>
               )}
             </div>
-            <div className="w-full h-2 rounded-full bg-[var(--surface-raised)] overflow-hidden border border-emerald-500/20">
+            <div className="w-full h-0.5 rounded-full bg-[var(--surface-raised)] overflow-hidden">
               <div
                 className="h-full bg-emerald-600 transition-all duration-200"
                 style={{ width: `${progress?.percent ?? 15}%` }}

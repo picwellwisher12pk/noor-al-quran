@@ -14,6 +14,8 @@ import {
   CalendarRange,
   Clock,
   Layers,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   DailyReadingRecord,
@@ -34,9 +36,28 @@ export function TimeframeInfographics({
   onSelectDate,
 }: TimeframeInfographicsProps) {
   const [activeTab, setActiveTab] = useState<"days" | "weekdays" | "months">("days");
+  const [dailyRange, setDailyRange] = useState<"14d" | "30d" | "month">("30d");
+  const [selectedMonth, setSelectedMonth] = useState<{ year: number; month: number }>(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
   const todayStr = getTodayString();
 
-  // 14 Days Timeline Calculation
+  const shiftSelectedMonth = (delta: number) => {
+    setSelectedMonth((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  };
+
+  const selectedMonthLabel = useMemo(() => {
+    return new Date(selectedMonth.year, selectedMonth.month, 1).toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+    });
+  }, [selectedMonth]);
+
+  // Daily Timeline Calculation (Last 14 Days, Last 30 Days, or Selected Month)
   const pastDaysList = useMemo(() => {
     const list: {
       dateStr: string;
@@ -50,11 +71,8 @@ export function TimeframeInfographics({
       isToday: boolean;
       isFriday: boolean;
     }[] = [];
-    const today = new Date();
 
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(today.getDate() - i);
+    const pushDate = (d: Date) => {
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
@@ -81,9 +99,24 @@ export function TimeframeInfographics({
         isToday: dateStr === todayStr,
         isFriday: d.getDay() === 5,
       });
+    };
+
+    if (dailyRange === "month") {
+      const daysInMonth = new Date(selectedMonth.year, selectedMonth.month + 1, 0).getDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        pushDate(new Date(selectedMonth.year, selectedMonth.month, day));
+      }
+    } else {
+      const count = dailyRange === "30d" ? 30 : 14;
+      const today = new Date();
+      for (let i = count - 1; i >= 0; i--) {
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+        pushDate(d);
+      }
     }
+
     return list;
-  }, [records, todayStr]);
+  }, [records, todayStr, dailyRange, selectedMonth]);
 
   const maxDailyAyahs = useMemo(
     () => Math.max(1, ...pastDaysList.map((d) => d.ayahs)),
@@ -135,6 +168,52 @@ export function TimeframeInfographics({
     [records]
   );
 
+  // Last 12 Months Timeline for Monthly Graph
+  const pastMonthsList = useMemo(() => {
+    const byKey = new Map(monthlyAggregates.map((m) => [m.monthKey, m]));
+    const now = new Date();
+    const list: {
+      monthKey: string;
+      monthShort: string;
+      yearShort: string;
+      fullLabel: string;
+      ayahs: number;
+      words: number;
+      activeDays: number;
+      isCurrentMonth: boolean;
+    }[] = [];
+
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const monthKey = `${y}-${m}`;
+      const agg = byKey.get(monthKey);
+
+      list.push({
+        monthKey,
+        monthShort: d.toLocaleDateString("en-US", { month: "short" }),
+        yearShort: String(y).slice(-2),
+        fullLabel: d.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+        ayahs: agg?.ayahsRead || 0,
+        words: agg?.wordsStudied || 0,
+        activeDays: agg?.activeDays || 0,
+        isCurrentMonth: i === 0,
+      });
+    }
+    return list;
+  }, [monthlyAggregates]);
+
+  const maxMonthlyAyahs = useMemo(
+    () => Math.max(1, ...pastMonthsList.map((m) => m.ayahs)),
+    [pastMonthsList]
+  );
+
+  const total12MonthsAyahs = useMemo(
+    () => pastMonthsList.reduce((acc, m) => acc + m.ayahs, 0),
+    [pastMonthsList]
+  );
+
   // Arabic weekday names
   const arabicWeekdays: Record<string, string> = {
     Sunday: "الأحد",
@@ -179,8 +258,8 @@ export function TimeframeInfographics({
             }`}
           >
             <BarChart3 className="h-3.5 w-3.5 shrink-0" />
-            <span className="sm:hidden">14 Days</span>
-            <span className="hidden sm:inline">14-Day Timeline</span>
+            <span className="sm:hidden">Daily</span>
+            <span className="hidden sm:inline">Daily Timeline</span>
           </button>
           <button
             type="button"
@@ -216,15 +295,58 @@ export function TimeframeInfographics({
       {/* ============================================================== */}
       {activeTab === "days" && (
         <div className="relative z-10 pt-5 space-y-4">
-          {/* Top Quick Stats Pill Banner */}
+          {/* Top Quick Stats & Range Selector */}
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-[var(--foreground)] tracking-tight">
                 Daily Ayahs Read
               </span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--muted-foreground)] border border-[var(--border-subtle)]">
-                Last 14 Days
-              </span>
+              <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] gap-0.5">
+                {(
+                  [
+                    { id: "14d", label: "14 Days" },
+                    { id: "30d", label: "30 Days" },
+                    { id: "month", label: "By Month" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDailyRange(opt.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                      dailyRange === opt.id
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {dailyRange === "month" && (
+                <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => shiftSelectedMonth(-1)}
+                    aria-label="Previous month"
+                    className="p-0.5 rounded-md hover:bg-[var(--hover-bg)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="px-1 min-w-[64px] text-center text-[var(--foreground)]">
+                    {selectedMonthLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => shiftSelectedMonth(1)}
+                    aria-label="Next month"
+                    className="p-0.5 rounded-md hover:bg-[var(--hover-bg)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 font-mono">
@@ -250,32 +372,43 @@ export function TimeframeInfographics({
 
             {/* Scrollable Pillars Container */}
             <div className="overflow-x-auto pb-1 scrollbar-none">
-              <div className="min-w-[480px] h-52 sm:h-60 flex items-end gap-2 sm:gap-2.5 pt-7 pb-2 px-1">
+              <div
+                className={`h-52 sm:h-60 flex items-end pt-10 pb-2 px-1 ${
+                  dailyRange === "14d"
+                    ? "min-w-[480px] gap-2 sm:gap-2.5"
+                    : "min-w-[640px] sm:min-w-0 gap-1 sm:gap-1.5"
+                }`}
+              >
                 {pastDaysList.map((day) => {
                   const heightPercent =
                     day.ayahs > 0
                       ? Math.max(12, Math.round((day.ayahs / maxDailyAyahs) * 100))
                       : 0;
                   const isPeak = day.ayahs === maxDailyAyahs && maxDailyAyahs > 0;
+                  const isCompact = dailyRange !== "14d";
 
                   return (
                     <button
                       key={day.dateStr}
                       type="button"
                       onClick={() => onSelectDate(day.dateStr)}
-                      className="group/col flex-1 min-w-[28px] sm:min-w-[34px] h-full flex flex-col justify-end items-center relative focus:outline-none cursor-pointer"
+                      className={`group/col flex-1 h-full flex flex-col justify-end items-center relative focus:outline-none cursor-pointer ${
+                        isCompact ? "min-w-[18px] sm:min-w-0" : "min-w-[28px] sm:min-w-[34px]"
+                      }`}
                       title={`${day.fullDateLabel}: ${day.ayahs} ayahs, ${day.words} words`}
                     >
                       {/* Floating Peak Badge */}
                       {isPeak && (
-                        <div className="absolute -top-1 left-1/2 -translate-x-1/2 flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[8px] font-black bg-amber-500 text-slate-950 uppercase tracking-wider shadow-xs whitespace-nowrap z-20">
+                        <div className="mb-0.5 flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[8px] font-black bg-amber-500 text-slate-950 uppercase tracking-wider shadow-xs whitespace-nowrap z-20">
                           Peak
                         </div>
                       )}
 
                       {/* Number Display Above Bar */}
                       <span
-                        className={`text-[10px] sm:text-[11px] font-mono font-bold mb-1.5 transition-all duration-200 ${
+                        className={`font-mono font-bold mb-1.5 transition-all duration-200 ${
+                          isCompact ? "text-[8px] sm:text-[9px]" : "text-[10px] sm:text-[11px]"
+                        } ${
                           day.ayahs > 0
                             ? day.isToday
                               ? "text-amber-600 dark:text-amber-400 font-extrabold"
@@ -326,13 +459,15 @@ export function TimeframeInfographics({
                           {day.dayNumber}
                         </div>
                         <div
-                          className={`text-[9px] uppercase tracking-wider ${
+                          className={`uppercase tracking-wider ${
+                            isCompact ? "text-[7px] sm:text-[8px]" : "text-[9px]"
+                          } ${
                             day.isToday
                               ? "text-amber-600 dark:text-amber-400 font-extrabold"
                               : "text-[var(--muted-foreground)]"
                           }`}
                         >
-                          {day.dayName}
+                          {isCompact ? day.dayName.slice(0, 1) : day.dayName}
                         </div>
                       </div>
                     </button>
@@ -470,7 +605,7 @@ export function TimeframeInfographics({
                   </div>
 
                   {/* Visual Progress Track */}
-                  <div className="h-2 w-full rounded-full bg-[var(--surface-sunken)]/60 dark:bg-white/[0.04] border border-[var(--border-subtle)]/40 overflow-hidden">
+                  <div className="h-0.5 w-full rounded-full bg-[var(--surface-sunken)]/60 dark:bg-white/[0.08] overflow-hidden">
                     <div
                       style={{ width: `${barWidth}%` }}
                       className={`h-full rounded-full transition-all duration-500 ${
@@ -491,7 +626,131 @@ export function TimeframeInfographics({
       {/* TAB 3: MONTHLY AGGREGATES INFOGRAPHIC                          */}
       {/* ============================================================== */}
       {activeTab === "months" && (
-        <div className="relative z-10 pt-5">
+        <div className="relative z-10 pt-5 space-y-5">
+          {/* Top Quick Stats Pill Banner */}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-[var(--foreground)] tracking-tight">
+                Monthly Ayahs Read
+              </span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--muted-foreground)] border border-[var(--border-subtle)]">
+                Last 12 Months
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 font-mono">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 text-xs font-semibold">
+                <BookOpen className="h-3 w-3" />
+                <span>{total12MonthsAyahs.toLocaleString()} total vs</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25 text-xs font-bold">
+                <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                <span>Peak: {maxMonthlyAyahs.toLocaleString()} vs</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Monthly Pillar Bar Chart */}
+          <div className="relative rounded-2xl bg-[var(--surface-card)]/60 dark:bg-[var(--surface-card)]/40 border border-[var(--border-subtle)] p-4 sm:p-5 overflow-hidden">
+            {/* Background reference gridlines */}
+            <div className="absolute inset-x-4 top-6 bottom-16 flex flex-col justify-between pointer-events-none opacity-20 dark:opacity-10">
+              <div className="border-b border-dashed border-[var(--foreground)] w-full" />
+              <div className="border-b border-dashed border-[var(--foreground)] w-full" />
+              <div className="border-b border-dashed border-[var(--foreground)] w-full" />
+            </div>
+
+            <div className="overflow-x-auto pb-1 scrollbar-none">
+              <div className="min-w-[460px] h-52 sm:h-60 flex items-end gap-2 sm:gap-2.5 pt-10 pb-2 px-1">
+                {pastMonthsList.map((m) => {
+                  const heightPercent =
+                    m.ayahs > 0
+                      ? Math.max(12, Math.round((m.ayahs / maxMonthlyAyahs) * 100))
+                      : 0;
+                  const isPeak = m.ayahs === maxMonthlyAyahs && total12MonthsAyahs > 0;
+
+                  return (
+                    <div
+                      key={m.monthKey}
+                      className="group/col flex-1 min-w-[30px] sm:min-w-[36px] h-full flex flex-col justify-end items-center relative"
+                      title={`${m.fullLabel}: ${m.ayahs} ayahs, ${m.words} words, ${m.activeDays} active days`}
+                    >
+                      {isPeak && (
+                        <div className="mb-0.5 flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[8px] font-black bg-amber-500 text-slate-950 uppercase tracking-wider shadow-xs whitespace-nowrap z-20">
+                          Peak
+                        </div>
+                      )}
+
+                      <span
+                        className={`text-[10px] sm:text-[11px] font-mono font-bold mb-1.5 transition-all duration-200 ${
+                          m.ayahs > 0
+                            ? m.isCurrentMonth
+                              ? "text-amber-600 dark:text-amber-400 font-extrabold"
+                              : isPeak
+                              ? "text-emerald-700 dark:text-emerald-300 font-extrabold scale-105"
+                              : "text-emerald-800 dark:text-emerald-300"
+                            : "opacity-0 group-hover/col:opacity-60 text-[var(--muted-foreground)]"
+                        }`}
+                      >
+                        {m.ayahs > 0 ? m.ayahs : "0"}
+                      </span>
+
+                      <div className="w-full h-full rounded-lg bg-[var(--surface-sunken)]/60 dark:bg-white/[0.03] border border-[var(--border-subtle)]/40 group-hover/col:border-emerald-500/50 transition-all flex flex-col justify-end p-1 relative overflow-hidden">
+                        {m.ayahs > 0 ? (
+                          <div
+                            style={{ height: `${heightPercent}%` }}
+                            className={`w-full rounded-md transition-all duration-300 relative ${
+                              m.isCurrentMonth
+                                ? "bg-amber-500 dark:bg-amber-400 shadow-sm ring-1 ring-amber-400"
+                                : isPeak
+                                ? "bg-emerald-700 dark:bg-emerald-400 shadow-sm ring-1 ring-emerald-500"
+                                : "bg-emerald-600 dark:bg-emerald-500 shadow-xs group-hover/col:bg-emerald-500 dark:group-hover/col:bg-emerald-400"
+                            }`}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-end justify-center pb-1">
+                            <span className="text-[11px] text-[var(--muted-foreground)]/30 group-hover/col:text-emerald-500 transition-colors select-none font-bold">
+                              &middot;
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-2 text-center leading-tight">
+                        <span
+                          className={`block text-[10px] sm:text-[11px] font-bold ${
+                            m.isCurrentMonth
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-[var(--foreground)]"
+                          }`}
+                        >
+                          {m.monthShort}
+                        </span>
+                        <span className="block text-[9px] text-[var(--muted-foreground)] font-mono">
+                          &apos;{m.yearShort}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] px-1">
+            <span>Hover any month bar to inspect ayahs, words, and active days</span>
+            <div className="flex items-center gap-3 font-medium">
+              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" /> Current Month
+              </span>
+              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                <span className="h-2 w-2 rounded-full bg-emerald-600 inline-block" /> Active Months
+              </span>
+              <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-500" /> Peak Month
+              </span>
+            </div>
+          </div>
+
           {monthlyAggregates.length === 0 ? (
             <div className="py-12 text-center rounded-2xl bg-[var(--surface-card)]/50 border border-[var(--border-subtle)]">
               <CalendarRange className="h-10 w-10 text-[var(--muted-foreground)] mx-auto mb-3 opacity-60" />

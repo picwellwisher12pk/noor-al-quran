@@ -2,8 +2,7 @@ import { fetchChapters, fetchJuzs } from "@/services/quranApi";
 import { Chapter, Juz } from "@/types/quran";
 import { QuranDirectoryTabs } from "@/components/home/QuranDirectoryTabs";
 import { KhatmahWidget } from "@/components/home/KhatmahWidget";
-import { HeroResumeActions } from "@/components/home/HeroResumeActions";
-import { Sparkles, CheckCircle } from "lucide-react";
+import { HeroSection } from "@/components/home/HeroSection";
 
 export default async function QuranAppPage() {
   let chapters: Chapter[] = [];
@@ -20,40 +19,7 @@ export default async function QuranAppPage() {
   return (
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-20 space-y-4 sm:space-y-6">
       {/* Desktop & Mobile Hub Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-[var(--surface-raised)] border border-[var(--card-border)] p-4 sm:p-6 md:p-8 text-center shadow-lg">
-        <div className="absolute inset-0 bg-gradient-to-tr from-emerald-500/10 via-transparent to-amber-500/5 pointer-events-none" />
-
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 dark:bg-emerald-950/60 border border-emerald-500/30 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-400 text-xs font-semibold mb-3">
-          <Sparkles className="h-3.5 w-3.5" /> Authentic Uthmani Script &amp; Multi-Reciter Studio
-        </div>
-
-        <h1 className="font-arabic text-2xl sm:text-4xl md:text-5xl text-[var(--foreground)] mb-2 leading-relaxed" dir="rtl">
-          إِنَّ هَـٰذَا ٱلْقُرْءَانَ يَهْدِى لِلَّتِى هِىَ أَقْوَمُ
-        </h1>
-        <p className="text-xs sm:text-base text-[var(--muted-foreground)] max-w-2xl mx-auto mb-4 sm:mb-5 leading-normal px-2">
-          &ldquo;Indeed, this Qur&rsquo;an guides to that which is most suitable and gives good tidings to the believers.&rdquo;
-          <span className="block text-xs text-emerald-700 dark:text-emerald-400 mt-0.5 font-bold">Surah Al-Isra [17:9]</span>
-        </p>
-
-        {/* Resume Reading & Recite Actions */}
-        <HeroResumeActions />
-
-        {/* Quick Specs - 2-col on mobile, flex on desktop */}
-        <div className="mt-5 sm:mt-6 pt-4 border-t border-[var(--border-subtle)] grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2.5 sm:gap-6 text-[10px] sm:text-[11px] text-[var(--muted-foreground)] text-left sm:text-center">
-          <span className="flex items-center gap-1.5 font-medium">
-            <CheckCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-none" /> 114 Chapters
-          </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <CheckCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-none" /> 30 Juzs (Parts)
-          </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <CheckCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-none" /> Word Roots &amp; Grammar
-          </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <CheckCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-none" /> Sunnah Pacing
-          </span>
-        </div>
-      </div>
+      <HeroSection />
 
       {error ? (
         <div className="rounded-2xl bg-red-950/40 border border-red-800/50 p-6 text-center text-red-200">

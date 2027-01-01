@@ -271,7 +271,7 @@ export function ReadingCalendarHeatmap({
             </span>
           </div>
           {/* Progress bar */}
-          <div className="mt-2.5 w-full h-1.5 rounded-full bg-emerald-500/15 dark:bg-emerald-950/60 overflow-hidden">
+          <div className="mt-2.5 w-full h-0.5 rounded-full bg-emerald-500/15 dark:bg-emerald-950/60 overflow-hidden">
             <div
               className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-500"
               style={{ width: `${Math.min(100, Math.max(0, consistencyPct))}%` }}

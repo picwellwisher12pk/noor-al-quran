@@ -148,9 +148,11 @@ export function DesktopStatusBar() {
         ) : (
           <div className="flex items-center gap-1.5 text-[var(--foreground)]">
             <Compass className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-            <span className="font-semibold">{APP_CONFIG.name}</span>
+            <span className="font-semibold">{isUrdu ? "نور القرآن" : APP_CONFIG.name}</span>
             <span className="text-[var(--muted-foreground)]">•</span>
-            <span className="text-[var(--muted-foreground)]">114 Surahs • 6,236 Ayahs</span>
+            <span className="text-[var(--muted-foreground)]">
+              {isUrdu ? "114 سورتیں • 6,236 آیات" : "114 Surahs • 6,236 Ayahs"}
+            </span>
           </div>
         )}
       </div>

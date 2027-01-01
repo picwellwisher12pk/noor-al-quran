@@ -376,7 +376,7 @@ export function MobileSurahDrawer() {
                             {targetInfo.percentageCompleted.toFixed(1)}%
                           </span>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-[var(--surface-sunken)] overflow-hidden">
+                        <div className="h-0.5 w-full rounded-full bg-[var(--surface-sunken)] overflow-hidden">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-[var(--primary)] to-[var(--primary)]/80 transition-all duration-500"
                             style={{ width: `${targetInfo.percentageCompleted}%` }}

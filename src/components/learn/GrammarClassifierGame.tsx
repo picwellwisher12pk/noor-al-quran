@@ -211,7 +211,7 @@ export function GrammarClassifierGame({ langPreference: propLangPreference, onSc
           <span className="font-bold text-[var(--foreground)]">
             {isUrdu ? `لفظ ${currentIndex + 1} از ${TOTAL_ROUNDS}` : `Word ${currentIndex + 1} of ${TOTAL_ROUNDS}`}
           </span>
-          <div className="w-24 h-1.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
+          <div className="w-24 h-0.5 rounded-full bg-[var(--surface-card)] overflow-hidden">
             <div
               className="h-full bg-emerald-500 transition-all duration-300"
               style={{ width: `${((currentIndex + 1) / TOTAL_ROUNDS) * 100}%` }}

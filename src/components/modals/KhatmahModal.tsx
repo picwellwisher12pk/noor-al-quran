@@ -99,7 +99,7 @@ export function KhatmahModal({ isOpen, onClose }: KhatmahModalProps) {
                 <span>Progress: {plan.completedAyahsCount} of {TOTAL_QURAN_VERSES} Ayahs</span>
                 <span className="text-[var(--primary)]">{targetInfo.percentageCompleted.toFixed(1)}%</span>
               </div>
-              <div className="h-2.5 w-full bg-[var(--surface-card)] rounded-full overflow-hidden border border-[var(--border-subtle)]">
+              <div className="h-0.5 w-full bg-[var(--border-subtle)] rounded-full overflow-hidden">
                 <div
                   className="h-full bg-[var(--primary)] rounded-full transition-all duration-500"
                   style={{ width: `${targetInfo.percentageCompleted}%` }}
